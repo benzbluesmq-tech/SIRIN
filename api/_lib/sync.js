@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { parseAny, toDownloadUrl } from './parse.js';
 
-export const MAX_MONTHS = 12;
+export const MAX_FILES = 30;
 const TABLE = { trips: 'trips', sales: 'sales' };
 
 export function db() {
@@ -39,7 +39,7 @@ export async function syncSource(sb, source) {
     const row = { kind, month, status: 'ok', message: null, trip_count: rows.length, last_synced: new Date().toISOString() };
     const { error } = await sb.from('sources').update(row).eq('id', source.id);
     if (error) throw new Error(error.message);
-    await enforceRetention(sb, kind);
+    await enforceRetention(sb);
     return { id: source.id, ...row };
   } catch (e) {
     const row = { status: 'error', message: String(e.message || e), last_synced: new Date().toISOString() };
@@ -48,10 +48,11 @@ export async function syncSource(sb, source) {
   }
 }
 
-// เก็บสูงสุด 12 เดือนต่อชนิดไฟล์ — เกินแล้วลบเดือนเก่าที่สุด
-export async function enforceRetention(sb, kind) {
-  const { data } = await sb.from('sources').select('id, month').eq('kind', kind).order('month', { ascending: false, nullsFirst: false });
-  const extra = (data || []).filter((s) => s.month).slice(MAX_MONTHS);
+// เก็บสูงสุด 30 ไฟล์ (รวมทุกชนิด) — เกินแล้วลบไฟล์เดือนเก่าที่สุดก่อน
+export async function enforceRetention(sb) {
+  const { data } = await sb.from('sources').select('id, month, created_at')
+    .order('month', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false });
+  const extra = (data || []).slice(MAX_FILES);
   if (extra.length) await sb.from('sources').delete().in('id', extra.map((s) => s.id));
 }
 

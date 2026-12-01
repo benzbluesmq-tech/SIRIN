@@ -34,7 +34,7 @@ export default function Database({ sources, reload }) {
   return (
     <>
       <Banner kicker="เชื่อมต่อ Google Sheet รายเดือน" title="ฐานข้อมูล"
-        stats={[['ไฟล์ที่เก็บ', sources.length], ['เดือนปัจจุบัน', monthLabel(latest?.month)], ['ดึงล่าสุด', timeLabel(latest?.last_synced)]]} />
+        stats={[['ไฟล์ที่เก็บ', `${sources.length} / 30`], ['เดือนปัจจุบัน', monthLabel(latest?.month)], ['ดึงล่าสุด', timeLabel(latest?.last_synced)]]} />
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #8B5CF6' }}>
         <label htmlFor="sheet-link" style={{ fontSize: 18, fontWeight: 600, color: '#6D28D9' }}>เพิ่มไฟล์เดือนใหม่</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -44,7 +44,7 @@ export default function Database({ sources, reload }) {
             {busy === 'add' ? 'กำลังดึง…' : 'ดึงข้อมูล'}
           </button>
         </div>
-        <small style={{ color: '#64748B' }}>ใช้ได้ทั้งไฟล์น้ำมัน และไฟล์ตารางงาน ระบบแยกให้อัตโนมัติ · ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้" · ไฟล์ชนิดเดียวกันเดือนเดียวกันจะแทนที่ไฟล์เดิม · เก็บย้อนหลังชนิดละ 12 เดือน</small>
+        <small style={{ color: '#64748B' }}>ใช้ได้ทั้งไฟล์น้ำมัน และไฟล์ตารางงาน ระบบแยกให้อัตโนมัติ · ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้" · ไฟล์ชนิดเดียวกันเดือนเดียวกันจะแทนที่ไฟล์เดิม · เก็บได้สูงสุด 30 ไฟล์ เกินแล้วลบไฟล์เก่าที่สุดอัตโนมัติ</small>
         {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       </section>
 
