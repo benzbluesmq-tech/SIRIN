@@ -7,8 +7,10 @@ import Pay from './pages/Pay.jsx';
 import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
 import Sales from './pages/Sales.jsx';
+import Dashboard from './pages/Dashboard.jsx';
 
 const PAGES = [
+  { id: 'dash', label: 'แดชบอร์ด', color: '#4F46E5', icon: Icons.home, C: Dashboard },
   { id: 'drivers', label: 'คนขับ', color: '#2563EB', icon: Icons.truck, C: Drivers },
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#059669', icon: Icons.cal, C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#EA580C', icon: Icons.coin, C: Pay },
@@ -19,7 +21,7 @@ const PAGES = [
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 
 export default function App() {
-  const [page, setPage] = useState('drivers');
+  const [page, setPage] = useState('dash');
   const [employees, setEmployees] = useState([]);
   const [sources, setSources] = useState([]);
   const [month, setMonth] = useState('');

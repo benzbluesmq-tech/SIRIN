@@ -15,7 +15,7 @@ function MoneyCard({ label, value, hint, bg, fg, solid }) {
 
 const q = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 
-const PLANT_STYLE = { 1: { background: '#E0F2FE', color: '#0369A1' }, 2: { background: '#EDE9FE', color: '#6D28D9' } };
+const PLANT_STYLE = { 1: { background: '#E0F2FE', color: '#0369A1' }, 2: { background: '#EDE9FE', color: '#6D28D9' } }; // ตรงกับสีแพล้นในแดชบอร์ด
 const uniq = (arr) => [...new Set(arr.filter((x) => x != null && x !== ''))];
 
 // รวมงานวันเดียวกัน ลูกค้าเดียวกัน เซลคนเดียวกัน เป็นบรรทัดเดียว (แท็กแพลนต์ทั้งหมดที่ส่ง)
@@ -150,7 +150,7 @@ export default function Sales({ employees, months, month, setMonth, version }) {
         </>
       )}
 
-      <Table head={['วันที่', 'หน้างาน', 'ลูกค้า', 'คิว', 'ราคา/คิว', 'ยอดรวม', 'พนักงานขาย', 'การชำระ']}
+      <Table head={['วันที่', 'หน้างาน', 'ลูกค้า', 'คิว', 'ราคา/คิว', 'ยอดรวม', 'พนักงานขาย']}
         empty={loading ? 'กำลังโหลด…' : 'ไม่มีรายการขาย'}>
         {merged.map((s) => (
           <tr key={s.key}>
@@ -166,12 +166,6 @@ export default function Sales({ employees, months, month, setMonth, version }) {
             <td style={{ whiteSpace: 'nowrap' }}>{s.priceLabel}</td>
             <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{baht(s.total)} ฿</td>
             <td style={{ whiteSpace: 'nowrap' }}>{s.salesperson || '—'}</td>
-            <td style={{ whiteSpace: 'nowrap' }}>
-              <span className="pill" style={/แล้ว/.test(s.pay_status || '') ? { background: '#D1FAE5', color: '#047857' }
-                : s.pay_type?.startsWith('เครดิต') ? { background: '#E0E7FF', color: '#3730A3' } : { background: '#FEF3C7', color: '#B45309' }}>
-                {s.pay_type?.startsWith('เครดิต') ? s.pay_type : s.pay_status || s.pay_type || '—'}
-              </span>
-            </td>
           </tr>
         ))}
       </Table>
