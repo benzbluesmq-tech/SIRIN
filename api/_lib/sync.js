@@ -53,6 +53,7 @@ export async function enforceRetention(sb) {
 }
 
 export async function latestSource(sb) {
-  const { data } = await sb.from('sources').select('*').order('month', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(1);
+  const { data, error } = await sb.from('sources').select('*').order('month', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(1);
+  if (error) throw new Error('ฐานข้อมูล: ' + error.message);
   return data?.[0] || null;
 }
