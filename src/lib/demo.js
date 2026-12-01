@@ -41,13 +41,14 @@ for (const [m, src] of [['2026-10', 11], ['2026-11', 12]]) {
   const last = m === '2026-11' ? 30 : 31;
   for (let d = 1; d <= last; d++) {
     for (let k = 0; k < 5; k++) {
-      const who = sellers[(d * 3 + k) % 7 < 3 ? 0 : (d * 3 + k) % 7 < 5 ? 1 : (d + k) % 2 ? 2 : 3];
-      const queue = [3, 5, 6.5, 10, 15, 20.5, 2.5, 4][(d + k * 3) % 8] * (who === 'นอร์ท' ? 1.6 : 1);
+      const kk = k === 2 ? 1 : k;
+      const who = sellers[(d * 3 + kk) % 7 < 3 ? 0 : (d * 3 + kk) % 7 < 5 ? 1 : (d + kk) % 2 ? 2 : 3];
+      const queue = Math.round([3, 5, 6.5, 10, 15, 20.5, 2.5, 4][(d + k * 3) % 8] * (who === 'นอร์ท' ? 1.6 : 1) * 2) / 2;
       const price = [1800, 1850, 1900, 1950][(d + k) % 4];
       sales.push({
         id: id++, source_id: src, date: `${m}-${String(d).padStart(2, '0')}`, plant: k % 3 === 2 ? 2 : 1, seq: k + 1,
         site: sites[(d + k) % sites.length].split(' / ')[0], job_type: ['เทพื้น', 'เทคาน', 'เทฟุตติ้ง'][k % 3],
-        customer: customers[(d + k) % customers.length], queue, price, transport: 0, overtime: 0, total: queue * price,
+        customer: customers[k === 2 ? (d + 1) % customers.length : (d + k) % customers.length], queue, price, transport: 0, overtime: 0, total: queue * price,
         pay_type: k % 4 === 1 ? 'เครดิต' : 'เงินสด', pay_status: k % 4 === 1 ? null : (d + k) % 3 ? 'โอนแล้ว' : 'รอโอน', salesperson: who
       });
     }

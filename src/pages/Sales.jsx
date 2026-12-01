@@ -15,6 +15,34 @@ function MoneyCard({ label, value, hint, bg, fg, solid }) {
 
 const q = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 
+const PLANT_STYLE = { 1: { background: '#E0F2FE', color: '#0369A1' }, 2: { background: '#EDE9FE', color: '#6D28D9' } };
+const uniq = (arr) => [...new Set(arr.filter((x) => x != null && x !== ''))];
+
+// รวมงานวันเดียวกัน ลูกค้าเดียวกัน เซลคนเดียวกัน เป็นบรรทัดเดียว (แท็กแพลนต์ทั้งหมดที่ส่ง)
+function mergeJobs(list) {
+  const map = new Map();
+  for (const s of list) {
+    const key = [s.date, (s.customer || '').replace(/\s/g, ''), s.salesperson || ''].join('|');
+    const g = map.get(key);
+    if (!g) { map.set(key, { ...s, items: [s] }); continue; }
+    g.items.push(s);
+  }
+  return [...map.values()].map((g) => {
+    const it = g.items;
+    const prices = uniq(it.map((x) => x.price));
+    return {
+      ...g,
+      key: it.map((x) => x.id).join('-'),
+      plants: uniq(it.map((x) => x.plant)).sort(),
+      sites: uniq(it.map((x) => x.site)),
+      jobTypes: uniq(it.map((x) => x.job_type)),
+      queue: it.reduce((a, x) => a + Number(x.queue), 0),
+      total: it.reduce((a, x) => a + Number(x.total || 0), 0),
+      priceLabel: prices.length === 1 ? baht(prices[0]) : prices.length ? prices.map((p) => baht(p)).join(' / ') : '—'
+    };
+  });
+}
+
 export default function Sales({ employees, months, month, setMonth, version }) {
   const [sales, setSales] = useState([]);
   const [leaves, setLeaves] = useState([]);
@@ -37,16 +65,16 @@ export default function Sales({ employees, months, month, setMonth, version }) {
     for (const s of sales) {
       const emp = matchEmployee(s.salesperson, employees);
       const key = emp?.nickname || s.salesperson || 'ไม่ระบุ';
-      const p = (map[key] ||= { key, emp, jobs: 0, queue: 0, total: 0 });
-      p.jobs += 1;
+      const p = (map[key] ||= { key, emp, jobSet: new Set(), queue: 0, total: 0 });
+      p.jobSet.add([s.date, (s.customer || '').replace(/\s/g, '')].join('|'));
       p.queue += Number(s.queue);
       p.total += Number(s.total || 0);
     }
     for (const e of employees.filter((x) => x.department === 'พนักงานขาย')) {
-      map[e.nickname] ||= { key: e.nickname, emp: e, jobs: 0, queue: 0, total: 0 };
+      map[e.nickname] ||= { key: e.nickname, emp: e, jobSet: new Set(), queue: 0, total: 0 };
     }
     return Object.values(map)
-      .map((p) => ({ ...p, com: commission(p.queue, p.emp) }))
+      .map((p) => ({ ...p, jobs: p.jobSet.size, com: commission(p.queue, p.emp) }))
       .sort((a, b) => b.queue - a.queue);
   }, [sales, employees]);
 
@@ -54,6 +82,7 @@ export default function Sales({ employees, months, month, setMonth, version }) {
   const rows = sales
     .filter((s) => !who || (matchEmployee(s.salesperson, employees)?.nickname || s.salesperson || 'ไม่ระบุ') === who)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.plant - b.plant) || (a.seq - b.seq));
+  const merged = mergeJobs(rows);
   const totQueue = rows.reduce((s, r) => s + Number(r.queue), 0);
   const totSales = rows.reduce((s, r) => s + Number(r.total || 0), 0);
 
@@ -64,7 +93,7 @@ export default function Sales({ employees, months, month, setMonth, version }) {
   return (
     <>
       <Banner kicker={`ยอดขายและค่าคอมมิชชั่น · ${monthLabel(month)}`} title="ยอดขาย"
-        stats={[['ยอดขายรวม', `${baht(totSales)} ฿`], ['คิวรวม', q(totQueue)], ['จำนวนงาน', rows.length]]} />
+        stats={[['ยอดขายรวม', `${baht(totSales)} ฿`], ['คิวรวม', q(totQueue)], ['จำนวนงาน', merged.length]]} />
       <section className="card filters">
         <MonthSelect months={months} value={month} onChange={setMonth} />
         <Select label="พนักงานขาย" value={who} onChange={setWho}
@@ -123,13 +152,18 @@ export default function Sales({ employees, months, month, setMonth, version }) {
 
       <Table head={['วันที่', 'หน้างาน', 'ลูกค้า', 'คิว', 'ราคา/คิว', 'ยอดรวม', 'พนักงานขาย', 'การชำระ']}
         empty={loading ? 'กำลังโหลด…' : 'ไม่มีรายการขาย'}>
-        {rows.map((s) => (
-          <tr key={s.id}>
-            <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(s.date)}{s.plant === 2 && <span className="pill" style={{ marginLeft: 6, background: '#EDE9FE', color: '#6D28D9' }}>แพลนต์ 2</span>}</td>
-            <td style={{ minWidth: 160 }}>{s.site}<div style={{ fontSize: 12, color: '#64748B' }}>{s.job_type}</div></td>
+        {merged.map((s) => (
+          <tr key={s.key}>
+            <td style={{ whiteSpace: 'nowrap' }}>
+              {dateLabel(s.date)}
+              <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                {s.plants.map((p) => <span key={p} className="pill" style={PLANT_STYLE[p] || PLANT_STYLE[1]}>แพล้น {p}</span>)}
+              </div>
+            </td>
+            <td style={{ minWidth: 160 }}>{s.sites.join(' · ')}<div style={{ fontSize: 12, color: '#64748B' }}>{s.jobTypes.join(' · ')}{s.items.length > 1 && ` · รวม ${s.items.length} รายการ`}</div></td>
             <td style={{ minWidth: 160 }}>{s.customer}</td>
             <td style={{ whiteSpace: 'nowrap' }}><span className="pill" style={{ background: '#FCE7F3', color: '#BE185D' }}>{q(s.queue)} คิว</span></td>
-            <td style={{ whiteSpace: 'nowrap' }}>{s.price != null ? baht(s.price) : '—'}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{s.priceLabel}</td>
             <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{baht(s.total)} ฿</td>
             <td style={{ whiteSpace: 'nowrap' }}>{s.salesperson || '—'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
