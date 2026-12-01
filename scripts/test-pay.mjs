@@ -31,6 +31,10 @@ const ld = calcLoadPay({ month: '2026-11', periodId: 3, emp: { trip_rate: 10, pl
   sales: [{ date: '2026-11-21', plant: 2, drivers: '13.13', queue: 5 }, { date: '2026-11-21', plant: 1, drivers: '1.2', queue: 5 }, { date: '2026-11-05', plant: 2, drivers: '8', queue: 3 }],
   leaves: [{ days: 2 }] });
 assert.equal(ld.trucks, 2); assert.equal(ld.fee, 20); assert.equal(ld.wage, 28 * 400); assert.equal(ld.net, 20 - 0.6 + 11200 - 600);
-const dp = calcDailyPay({ month: '2026-11', emp: { daily_wage: 350, social_security: 600 }, leaves: [] });
-assert.equal(dp.wage, 30 * 350); assert.equal(dp.net, 10500 - 600);
+const e = { daily_wage: 350, social_security: 600 };
+const d1 = calcDailyPay({ month: '2026-11', periodId: 1, emp: e, leaves: [{ date: '2026-11-04', days: 1 }, { date: '2026-11-15', days: 0.5 }] });
+assert.equal(d1.days, 10); assert.equal(d1.workDays, 9); assert.equal(d1.wage, 3150); assert.equal(d1.tax, 94.5); assert.equal(d1.net, 3150 - 94.5);
+const d3 = calcDailyPay({ month: '2026-11', periodId: 3, emp: e, leaves: [] });
+assert.equal(d3.days, 10); assert.equal(d3.wage, 3500); assert.equal(d3.net, 3500 - 105 - 600);
+assert.equal(calcDailyPay({ month: '2026-12', periodId: 3, emp: e, leaves: [] }).days, 11);
 console.log('loader/shovel OK');

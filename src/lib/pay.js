@@ -91,12 +91,17 @@ export function calcLoadPay({ month, periodId, emp, sales, leaves }) {
 }
 
 // ---------- พนักงานโกย ----------
-// ค่าแรงรายวันเต็มเดือน หักวันลาที่บันทึกในระบบ
-export function calcDailyPay({ month, emp, leaves }) {
-  const leaveDays = leaves.reduce((a, l) => a + Number(l.days), 0);
-  const days = daysInMonth(month);
+// แยก 3 งวด: ค่าแรงรายวัน × (วันในงวด − วันลาในงวด), หัก 3% จากค่าแรง, งวด 3 หักประกันสังคม
+export function calcDailyPay({ month, periodId, emp, leaves }) {
+  const period = PERIODS.find((p) => p.id === periodId);
+  const last = daysInMonth(month);
+  const days = Math.min(period.to, last) - period.from + 1;
+  const mine = leaves.filter((l) => inPeriod(l.date, period));
+  const leaveDays = mine.reduce((a, l) => a + Number(l.days), 0);
   const workDays = days - leaveDays;
   const wage = workDays * Number(emp?.daily_wage ?? 0);
-  const social = Number(emp?.social_security ?? 600);
-  return { days, leaveDays, workDays, wage, social, net: wage - social };
+  const tax = Math.round(wage * TAX_RATE * 100) / 100;
+  const isLast = periodId === 3;
+  const social = isLast ? Number(emp?.social_security ?? 600) : 0;
+  return { days, leaveDays, workDays, wage, tax, social, isLast, leaves: mine, net: wage - tax - social };
 }

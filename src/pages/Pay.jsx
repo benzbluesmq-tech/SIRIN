@@ -147,31 +147,33 @@ function LoaderPay({ employees, months, month, setMonth, version, deptSelect }) 
 function ShovelPay({ employees, months, month, setMonth, version, deptSelect }) {
   const staff = employees.filter((e) => e.department === 'พนักงานโกย');
   const [who, setWho] = useState('');
+  const [period, setPeriod] = useState('1');
   const leaves = useLeaves(month, version);
   useEffect(() => { if (!who && staff[0]) setWho(staff[0].nickname); }, [staff, who]);
   const emp = staff.find((e) => e.nickname === who);
-  const mine = emp ? leaves.filter((l) => l.employee_id === emp.id) : [];
-  const r = emp && month ? calcDailyPay({ month, emp, leaves: mine }) : null;
+  const r = emp && month ? calcDailyPay({ month, periodId: Number(period), emp, leaves: leaves.filter((l) => l.employee_id === emp.id) }) : null;
 
   return (
     <>
-      <Banner kicker={`ค่าแรงรายวัน หักวันลาในระบบ · ${monthLabel(month)}`} title="ค่าจ้างพนักงานโกย"
-        stats={[['ยอดสุทธิเดือนนี้', r ? `${baht(r.net)} ฿` : '—'], ['วันทำงาน', r ? r.workDays : '—'], ['วันลา', r ? r.leaveDays : '—']]} />
+      <Banner kicker={`ค่าแรงรายวันแยก 3 งวด หักวันลาในระบบ · ${monthLabel(month)}`} title="ค่าจ้างพนักงานโกย"
+        stats={[['ยอดสุทธิงวดนี้', r ? `${baht(r.net)} ฿` : '—'], ['วันทำงาน', r ? r.workDays : '—'], ['วันลา', r ? r.leaveDays : '—']]} />
       <section className="card filters">
         {deptSelect}
         <MonthSelect months={months} value={month} onChange={setMonth} />
         <Select label="พนักงานโกย" value={who} onChange={setWho}
           options={staff.length ? staff.map((e) => [e.nickname, short(e)]) : [['', 'ยังไม่มีพนักงานโกย']]} />
+        <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
       </section>
       {r && (
         <div className="cards">
-          <MoneyCard label="ค่าจ้าง" value={baht(r.wage)} hint={`${r.workDays} วัน × ${emp.daily_wage ?? 0}`} bg="#D1FAE5" fg="#047857" />
-          <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FCE7F3" fg="#BE185D" />
-          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={r.leaveDays ? `ลา ${r.leaveDays} วัน จาก ${r.days} วัน` : `ไม่มีการลา · ทำงานครบ ${r.days} วัน`} bg="#EA580C" solid />
+          <MoneyCard label="ค่าแรง" value={baht(r.wage)} hint={`${r.workDays} วัน × ${emp.daily_wage ?? 0} (ลา ${r.leaveDays} วัน จาก ${r.days} วัน)`} bg="#D1FAE5" fg="#047857" />
+          <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าแรง" bg="#FEE2E2" fg="#B91C1C" />
+          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FCE7F3" fg="#BE185D" />}
+          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
         </div>
       )}
-      <Table head={['วันที่ลา', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน']} empty="ไม่มีการลาในเดือนนี้ · คิดค่าแรงเต็มทุกวัน">
-        {mine.map((l) => (
+      <Table head={['วันที่ลา', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน']} empty="ไม่มีการลาในงวดนี้ · คิดค่าแรงเต็มทุกวัน">
+        {(r?.leaves || []).map((l) => (
           <tr key={l.id}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
             <td>{l.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'}</td>
