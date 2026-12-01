@@ -46,3 +46,4 @@ grant all on all sequences in schema public to anon, authenticated, service_role
 alter table employees add column if not exists plant int;
 update employees set plant = 2 where nickname in ('ออด', 'พัน') and plant is null;
 update employees set plant = 1 where nickname in ('บิว', 'ปาล์ม') and plant is null;
+update employees set aliases = array_append(aliases, 'อ๊อด') where nickname = 'ออด' and not ('อ๊อด' = any(aliases));

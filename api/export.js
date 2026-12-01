@@ -1,0 +1,52 @@
+// GET /api/export?month=2026-11&period=1  -> ไฟล์ .xlsx ตามแบบฟอร์มค่าจ้าง
+import { db } from './_lib/sync.js';
+import { fillTemplate } from './_lib/export.js';
+import { buildPayroll } from '../src/lib/payroll.js';
+
+// ไฟล์แบบฟอร์ม (Sir in_Data.xlsx) — ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้"
+const TEMPLATE_URL = process.env.TEMPLATE_URL ||
+  'https://drive.google.com/uc?export=download&id=1GDqreKuGo4u_sBofjyHl6A_YuRefnHsy';
+
+async function all(q) {
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await q().range(i, i + 999);
+    if (error) throw new Error(error.message);
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+export default async function handler(req, res) {
+  try {
+    const month = String(req.query.month || '');
+    const periodId = Number(req.query.period || 1);
+    if (!/^\d{4}-\d{2}$/.test(month) || ![1, 2, 3].includes(periodId)) {
+      return res.status(400).json({ error: 'ระบุ month=YYYY-MM และ period=1|2|3' });
+    }
+    const [y, m] = month.split('-').map(Number);
+    const from = `${month}-01`;
+    const to = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+    const sb = db();
+    const [employees, trips, leaves, sales] = await Promise.all([
+      all(() => sb.from('employees').select('*').order('seq')),
+      all(() => sb.from('trips').select('*').gte('date', from).lte('date', to)),
+      all(() => sb.from('leaves').select('*').gte('date', from).lte('date', to)),
+      all(() => sb.from('sales').select('*').gte('date', from).lte('date', to))
+    ]);
+
+    const t = await fetch(TEMPLATE_URL, { redirect: 'follow' });
+    if (!t.ok || (t.headers.get('content-type') || '').includes('text/html')) {
+      throw new Error('เปิดไฟล์แบบฟอร์มไม่ได้ — ตั้งแชร์ไฟล์ Sir in_Data.xlsx เป็น "ทุกคนที่มีลิงก์ดูได้"');
+    }
+    const payroll = buildPayroll({ month, periodId, employees, trips, leaves, sales });
+    const out = await fillTemplate(Buffer.from(await t.arrayBuffer()), { month, periodId, ...payroll });
+
+    const name = `ค่าจ้าง_${month}_งวด${periodId}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="payroll_${month}_p${periodId}.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}`);
+    res.status(200).send(out);
+  } catch (e) {
+    res.status(500).json({ error: String(e.message || e) });
+  }
+}

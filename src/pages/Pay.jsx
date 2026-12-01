@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchLeaves, fetchSales, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
+import { fetchLeaves, fetchSales, matchEmployee, dateLabel, monthLabel, baht, DEMO } from '../lib/supabase.js';
 import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
 import { useTrips, driverList } from './Drivers.jsx';
@@ -187,10 +187,54 @@ function ShovelPay({ employees, months, month, setMonth, version, deptSelect }) 
   );
 }
 
+function ExportBar({ month }) {
+  const [period, setPeriod] = useState('1');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const run = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      if (DEMO) throw new Error('โหมดพรีวิว: ส่งออกไฟล์ได้หลังขึ้นเว็บจริง');
+      const res = await fetch(`/api/export?month=${month}&period=${period}`);
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'ส่งออกไม่สำเร็จ');
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ค่าจ้าง_${monthLabel(month)}_งวด${period}.xlsx`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      setMsg({ text: 'ส่งออกแล้ว' });
+    } catch (e) {
+      setMsg({ err: true, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #0F766E' }}>
+      <div className="filters" style={{ padding: 0 }}>
+        <div className="field" style={{ justifyContent: 'center' }}>
+          <b style={{ fontSize: 16, color: '#0F766E' }}>ส่งออกแบบฟอร์มค่าจ้าง (.xlsx)</b>
+          <span style={{ fontWeight: 400 }}>พนักงานขับ + พนักงานทั่วไป (โหลด / โกย) · {monthLabel(month)}</span>
+        </div>
+        <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
+        <button type="button" className="btn" style={{ background: '#0F766E' }} disabled={busy || !month} onClick={run}>
+          {busy ? 'กำลังสร้างไฟล์…' : 'ส่งออก .xlsx'}
+        </button>
+      </div>
+      {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
+    </section>
+  );
+}
+
 export default function Pay(props) {
   const [dept, setDept] = useState('พนักงานขับรถ');
   const deptSelect = <Select label="แผนก" value={dept} onChange={setDept} options={DEPTS} />;
-  if (dept === 'พนักงานโหลด') return <LoaderPay {...props} deptSelect={deptSelect} />;
-  if (dept === 'พนักงานโกย') return <ShovelPay {...props} deptSelect={deptSelect} />;
-  return <DriverPay {...props} deptSelect={deptSelect} />;
+  const C = dept === 'พนักงานโหลด' ? LoaderPay : dept === 'พนักงานโกย' ? ShovelPay : DriverPay;
+  return (
+    <>
+      <C {...props} deptSelect={deptSelect} />
+      <ExportBar month={props.month} />
+    </>
+  );
 }
