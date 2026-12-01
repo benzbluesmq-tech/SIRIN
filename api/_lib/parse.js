@@ -4,13 +4,21 @@ import * as XLSX from 'xlsx';
 const SKIP_SITES = ['จอด', 'หยุด', 'ปิดแพล', 'พ.2 ปิด', 'ซ่อม', 'เปลี่ยนยาง', 'ไปศูนย์'];
 
 // "18/10/26" (ค.ศ. 2 หลัก) หรือ "14/11/69" (พ.ศ. 2 หลัก) หรือ Date จริง -> "YYYY-MM-DD"
+// ปีที่ Google Sheets ตีความจากเลข 2 หลักผิด: "14/11/69" -> 1969 หรือ 2069 (ที่จริงคือ พ.ศ. 2569 = ค.ศ. 2026)
+function fixYear(y) {
+  if (y >= 2000 && y <= 2100 && y % 100 < 50) return y;      // 2026 ปกติ
+  if (y > 2400) return y - 543;                                 // พ.ศ. เต็ม
+  const yy = y % 100;
+  return yy >= 50 ? 2500 + yy - 543 : 2000 + yy;                // 69 -> 2026, 26 -> 2026
+}
+
 export function parseDate(v) {
   if (v instanceof Date && !isNaN(v)) {
-    return v.toISOString().slice(0, 10);
+    return fmt(fixYear(v.getFullYear()), v.getMonth() + 1, v.getDate());
   }
   if (typeof v === 'number' && v > 20000 && v < 80000) {
-    const d = XLSX.SSF.parse_date_code(v);
-    if (d) return fmt(d.y, d.m, d.d);
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); // serial ของ Excel
+    return fmt(fixYear(d.getUTCFullYear()), d.getUTCMonth() + 1, d.getUTCDate());
   }
   const s = String(v ?? '').trim();
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);

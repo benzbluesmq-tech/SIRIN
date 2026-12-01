@@ -33,6 +33,11 @@ assert.equal(t[5].driver_name, 'นพ');
 assert.equal(t[6].date, '2026-11-14'); // ปี พ.ศ. 69
 assert.equal(t[0].truck_plate, '83-9977');
 assert.equal(parseDate('30/11/69'), '2026-11-30');
+// Google Sheets แปลง "14/11/69" เป็นวันที่ปี 1969 / 2069 ในไฟล์ xlsx
+assert.equal(parseDate(new Date(1969, 10, 14)), '2026-11-14');
+assert.equal(parseDate(new Date(2069, 10, 14)), '2026-11-14');
+assert.equal(parseDate(new Date(2026, 10, 14)), '2026-11-14');
+assert.equal(parseDate(25521), '2026-11-14'); // serial ของ 14/11/1969
 
 const wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '83-9977');
