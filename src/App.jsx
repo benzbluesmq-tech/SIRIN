@@ -11,10 +11,10 @@ import Dashboard from './pages/Dashboard.jsx';
 
 const PAGES = [
   { id: 'dash', label: 'แดชบอร์ด', color: '#4F46E5', icon: Icons.home, C: Dashboard },
+  { id: 'sales', label: 'ยอดขาย', color: '#DB2777', icon: Icons.chart, C: Sales },
   { id: 'drivers', label: 'คนขับ', color: '#2563EB', icon: Icons.truck, C: Drivers },
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#059669', icon: Icons.cal, C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#EA580C', icon: Icons.coin, C: Pay },
-  { id: 'sales', label: 'ยอดขาย', color: '#DB2777', icon: Icons.chart, C: Sales },
   { id: 'emp', label: 'พนักงาน', color: '#0D9488', icon: Icons.people, C: Employees },
   { id: 'db', label: 'ฐานข้อมูล', color: '#7C3AED', icon: Icons.db, C: Database }
 ];
