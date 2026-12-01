@@ -23,7 +23,7 @@ for (const m of ['2026-10', '2026-11']) {
         trips.push({
           id: id++, source_id: m === '2026-11' ? 2 : 1, date: `${m}-${String(d).padStart(2, '0')}`, truck_plate: plate,
           trip_no: t + 1, site: sites[(d + t + i) % sites.length],
-          queue: n === 'มิกซ์' ? [1.5, 2, 2.5, 3, 3.5][(d + t) % 5] : [3.5, 4, 5, 5, 6][(d + t + i) % 5],
+          queue: n === 'มิกซ์' ? [1.5, 2, 2.5, 3, 3.5][(d + t) % 5] : [3.5, 4, 2, 5, 1.5, 6][(d + t + i) % 6],
           driver_name: n
         });
       }

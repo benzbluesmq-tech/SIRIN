@@ -13,7 +13,7 @@ function Num({ label, value, onChange, suffix }) {
   return (
     <label className="field">{label}
       <div style={{ position: 'relative' }}>
-        <input type="number" inputMode="decimal" className="sel" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+        <input type="number" inputMode="decimal" className={'sel' + (suffix ? ' has-suffix' : '')} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
         {suffix && <span style={{ position: 'absolute', right: 14, top: 13, color: '#64748B', fontWeight: 400 }}>{suffix}</span>}
       </div>
     </label>
@@ -124,7 +124,6 @@ export default function Employees({ reload }) {
   };
 
   const list = emps.filter((e) => (showOff === 'all' ? true : showOff === 'on' ? e.active : !e.active));
-  const isDriver = form.department === 'พนักงานขับรถ';
 
   return (
     <>
@@ -147,12 +146,10 @@ export default function Employees({ reload }) {
           <Num label="ค่าเที่ยว" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/เที่ยว" />
           <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />
           <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
-          {isDriver && (
-            <Select label="ค่าเที่ยวพิเศษตามคิว (แบบมิกซ์)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
-              options={[['0', 'ไม่ใช้'], ['1', 'ใช้']]} />
-          )}
-          {isDriver && form.mix && <Num label="คิวไม่เกิน" value={form.mix_max_queue} onChange={set('mix_max_queue')} suffix="คิว" />}
-          {isDriver && form.mix && <Num label="จ่าย" value={form.mix_rate} onChange={set('mix_rate')} suffix="฿/เที่ยว" />}
+          <Select label="แบบการคิดค่าเที่ยว (ค่าเริ่มต้น)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
+            options={[['0', 'ค่าเที่ยวปกติ'], ['1', 'ค่าเที่ยวขั้นต่ำ (ตามคิว)']]} />
+          {form.mix && <Num label="ขั้นต่ำ: คิวไม่เกิน" value={form.mix_max_queue} onChange={set('mix_max_queue')} suffix="คิว" />}
+          {form.mix && <Num label="ขั้นต่ำ: จ่าย" value={form.mix_rate} onChange={set('mix_rate')} suffix="฿/เที่ยว" />}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button type="button" className="btn" onClick={save}>{form.id ? 'บันทึกการแก้ไข' : '+ เพิ่มพนักงาน'}</button>
@@ -174,7 +171,7 @@ export default function Employees({ reload }) {
             <td style={{ whiteSpace: 'nowrap' }}>{e.department}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{e.truck_plate || '—'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              {e.mix_rate != null ? `≤${e.mix_max_queue} คิว ${e.mix_rate} / ${e.trip_rate}` : e.trip_rate}
+              {e.mix_rate != null ? `ขั้นต่ำ · ≤${e.mix_max_queue} คิว ${e.mix_rate} / ${e.trip_rate}` : `ปกติ · ${e.trip_rate}`}
             </td>
             <td>{e.daily_wage ?? '—'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>

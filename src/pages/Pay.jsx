@@ -28,7 +28,14 @@ export default function Pay({ employees, months, month, setMonth, version }) {
     if (month) fetchLeaves(month).then(setLeaves);
   }, [month, version]);
 
-  const emp = drivers.find((d) => d.nickname === driver);
+  const base = drivers.find((d) => d.nickname === driver);
+  const [mode, setMode] = useState('');
+  const defaultMode = base?.mix_rate != null ? 'min' : 'normal';
+  const curMode = mode || defaultMode;
+  useEffect(() => { setMode(''); }, [driver]);
+  const emp = base && (curMode === 'normal'
+    ? { ...base, mix_rate: null, mix_max_queue: null }
+    : { ...base, mix_rate: base.mix_rate ?? 40, mix_max_queue: base.mix_max_queue ?? 2 });
   const r = useMemo(() => {
     if (!emp || !month) return null;
     const mine = trips.filter((t) => matchEmployee(t.driver_name, employees)?.id === emp.id);
@@ -48,6 +55,9 @@ export default function Pay({ employees, months, month, setMonth, version }) {
         <Select label="คนขับ" value={driver} onChange={setDriver}
           options={drivers.map((d) => [d.nickname, `${d.nickname} · ${d.full_name.replace('นาย ', '')}`])} />
         <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
+        <Select label="แบบการคิดค่าเที่ยว" value={curMode} onChange={setMode}
+          options={[['normal', `ค่าเที่ยวปกติ · ${base?.trip_rate ?? 90} ฿/เที่ยว`],
+            ['min', `ค่าเที่ยวขั้นต่ำ · ≤${base?.mix_max_queue ?? 2} คิว ${base?.mix_rate ?? 40} ฿ / มากกว่า ${base?.trip_rate ?? 90} ฿`]]} />
       </section>
       {r && (
         <div className="cards">
@@ -58,11 +68,17 @@ export default function Pay({ employees, months, month, setMonth, version }) {
           <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
         </div>
       )}
-      <Table head={['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน']} empty="ไม่มีเที่ยววิ่งในงวดนี้">
+      {r && curMode === 'min' && (
+        <div className="msg" style={{ background: '#FFEDD5', color: '#9A3412' }}>
+          คิดแบบค่าเที่ยวขั้นต่ำ · มี {r.minTrips} เที่ยวที่คิวไม่เกิน {emp.mix_max_queue} คิว (จ่าย {emp.mix_rate} ฿) จากทั้งหมด {r.tripCount} เที่ยว
+        </div>
+      )}
+      <Table head={curMode === 'min' ? ['วันที่', 'จำนวนเที่ยว', 'เที่ยวขั้นต่ำ', 'คิว', 'จำนวนเงิน'] : ['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน']} empty="ไม่มีเที่ยววิ่งในงวดนี้">
         {(r?.rows || []).map((d) => (
           <tr key={d.date}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(d.date)}</td>
             <td>{d.trips}</td>
+            {curMode === 'min' && <td>{d.minTrips ? <span className="pill" style={{ background: '#FFEDD5', color: '#C2410C' }}>{d.minTrips} เที่ยว</span> : '—'}</td>}
             <td>{d.queue}</td>
             <td style={{ color: '#C2410C', fontWeight: 600 }}>{baht(d.amount)} ฿</td>
           </tr>

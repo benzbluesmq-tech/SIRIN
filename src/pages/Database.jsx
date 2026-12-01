@@ -37,7 +37,7 @@ export default function Database({ sources, reload }) {
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #8B5CF6' }}>
         <label htmlFor="sheet-link" style={{ fontSize: 18, fontWeight: 600, color: '#6D28D9' }}>เพิ่มไฟล์เดือนใหม่</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          <input id="sheet-link" type="url" className="sel" style={{ flex: '1 1 300px', width: 'auto' }}
+          <input id="sheet-link" type="url" className="sel" style={{ flex: '1 1 260px', width: 'auto' }}
             placeholder="วางลิงก์ Google Sheet ที่นี่" value={link} onChange={(e) => setLink(e.target.value)} />
           <button type="button" className="btn" disabled={!link.trim() || busy} onClick={() => go('add', { link }, 'ดึงข้อมูลสำเร็จ')}>
             {busy === 'add' ? 'กำลังดึง…' : 'ดึงข้อมูล'}

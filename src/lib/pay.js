@@ -33,10 +33,12 @@ export function calcPay({ month, periodId, emp, trips, leaves }) {
   const list = trips.filter((t) => inPeriod(t.date, period));
   const byDate = {};
   for (const t of list) {
-    const r = (byDate[t.date] ||= { date: t.date, trips: 0, queue: 0, amount: 0 });
+    const r = (byDate[t.date] ||= { date: t.date, trips: 0, queue: 0, amount: 0, minTrips: 0 });
     r.trips += 1;
     r.queue += Number(t.queue);
-    r.amount += tripFee(t.queue, emp);
+    const fee = tripFee(t.queue, emp);
+    r.amount += fee;
+    if (fee < Number(emp?.trip_rate ?? 90)) r.minTrips += 1;
   }
   const rows = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
   const fee = rows.reduce((s, r) => s + r.amount, 0);
@@ -49,6 +51,7 @@ export function calcPay({ month, periodId, emp, trips, leaves }) {
   return {
     rows,
     tripCount: list.length,
+    minTrips: rows.reduce((s, r) => s + r.minTrips, 0),
     queue: list.reduce((s, t) => s + Number(t.queue), 0),
     fee, tax, wage, social, leaveDays, workDays, isLast,
     net: fee - tax + wage - social
