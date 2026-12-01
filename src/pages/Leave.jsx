@@ -3,10 +3,23 @@ import { sb, fetchLeaves, dateLabel, monthLabel, DEMO } from '../lib/supabase.js
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
+const REASONS = ['ลากิจ', 'ลาป่วย', 'ปิดแพล้น', 'อื่นๆ'];
+const REASON_STYLE = {
+  'ลากิจ': { background: '#DBEAFE', color: '#1D4ED8' },
+  'ลาป่วย': { background: '#FEE2E2', color: '#B91C1C' },
+  'ปิดแพล้น': { background: '#EDE9FE', color: '#6D28D9' },
+  'อื่นๆ': { background: '#F1F5F9', color: '#475569' }
+};
+// note เก็บเป็น "ลากิจ" หรือ "อื่นๆ: รายละเอียด"
+const splitNote = (note) => {
+  const n = String(note || '');
+  const r = REASONS.find((x) => n === x || n.startsWith(x + ':'));
+  return r ? { reason: r, detail: n.slice(r.length + 1).trim() } : { reason: n ? 'อื่นๆ' : 'ลากิจ', detail: n };
+};
 
 export default function Leave({ employees, months, month, setMonth, version }) {
   const [leaves, setLeaves] = useState([]);
-  const [form, setForm] = useState({ id: null, employee_id: '', date: today(), kind: 'full' });
+  const [form, setForm] = useState({ id: null, employee_id: '', date: today(), kind: 'full', reason: 'ลากิจ', detail: '' });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
@@ -22,7 +35,8 @@ export default function Leave({ employees, months, month, setMonth, version }) {
 
   const save = async () => {
     setBusy(true); setMsg(null);
-    const row = { employee_id: Number(form.employee_id), date: form.date, kind: form.kind, days: form.kind === 'full' ? 1 : 0.5 };
+    const note = form.reason === 'อื่นๆ' && form.detail.trim() ? `อื่นๆ: ${form.detail.trim()}` : form.reason;
+    const row = { employee_id: Number(form.employee_id), date: form.date, kind: form.kind, days: form.kind === 'full' ? 1 : 0.5, note };
     const q = form.id ? sb.from('leaves').update(row).eq('id', form.id) : sb.from('leaves').insert(row);
     const { error } = await q;
     setBusy(false);
@@ -61,6 +75,13 @@ export default function Leave({ employees, months, month, setMonth, version }) {
           </label>
           <Select label="ประเภทการลา" value={form.kind} onChange={(v) => setForm({ ...form, kind: v })}
             options={[['full', 'เต็มวัน'], ['half', 'ครึ่งวัน']]} />
+          <Select label="หมายเหตุ" value={form.reason} onChange={(v) => setForm({ ...form, reason: v })}
+            options={REASONS.map((r) => [r, r])} />
+          {form.reason === 'อื่นๆ' && (
+            <label className="field">รายละเอียด (ไม่บังคับ)
+              <input className="sel" value={form.detail} placeholder="ระบุเหตุผล" onChange={(e) => setForm({ ...form, detail: e.target.value })} />
+            </label>
+          )}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn" style={{ flex: 1 }} disabled={busy || !form.employee_id || !form.date} onClick={save}>
               {form.id ? 'บันทึกการแก้ไข' : '+ บันทึกการลา'}
@@ -73,16 +94,20 @@ export default function Leave({ employees, months, month, setMonth, version }) {
       <section className="card filters" style={{ gridTemplateColumns: 'minmax(200px, 320px)' }}>
         <MonthSelect months={[...new Set([today().slice(0, 7), ...months])].sort().reverse()} value={month} onChange={setMonth} />
       </section>
-      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'จำนวนวัน', 'จัดการ']} empty="ยังไม่มีการลาในเดือนนี้">
+      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ยังไม่มีการลาในเดือนนี้">
         {leaves.map((l) => (
           <tr key={l.id}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
             <td>{empById[l.employee_id]?.nickname || '—'}</td>
             <td><span className="pill" style={l.kind === 'full' ? { background: '#D1FAE5', color: '#047857' } : { background: '#FEF3C7', color: '#B45309' }}>
               {l.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'}</span></td>
+            <td style={{ whiteSpace: 'nowrap' }}>
+              <span className="pill" style={REASON_STYLE[splitNote(l.note).reason]}>{splitNote(l.note).reason}</span>
+              {splitNote(l.note).detail && <div style={{ fontSize: 12, color: '#64748B', marginTop: 4, whiteSpace: 'normal' }}>{splitNote(l.note).detail}</div>}
+            </td>
             <td>{l.days}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              <button type="button" className="link" onClick={() => { setForm({ id: l.id, employee_id: String(l.employee_id), date: l.date, kind: l.kind }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>แก้ไข</button>
+              <button type="button" className="link" onClick={() => { setForm({ id: l.id, employee_id: String(l.employee_id), date: l.date, kind: l.kind, ...splitNote(l.note) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>แก้ไข</button>
               <button type="button" className="link red" onClick={() => remove(l)}>ลบ</button>
             </td>
           </tr>

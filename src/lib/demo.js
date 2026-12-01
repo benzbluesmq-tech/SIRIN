@@ -58,9 +58,9 @@ const db = {
   employees, trips, sales,
   trucks: drivers.map(([, , p], i) => ({ plate: p, kind: i === 8 ? '6 ล้อ' : '10 ล้อ', number: [1, 2, 6, 7, 8, 9, 10, 11, 12][i] })),
   leaves: [
-    { id: 1, employee_id: 9, date: '2026-11-07', kind: 'full', days: 1 },
-    { id: 2, employee_id: 4, date: '2026-11-14', kind: 'full', days: 1 },
-    { id: 3, employee_id: 2, date: '2026-11-22', kind: 'half', days: 0.5 }
+    { id: 1, employee_id: 9, date: '2026-11-07', kind: 'full', days: 1, note: 'ลากิจ' },
+    { id: 2, employee_id: 4, date: '2026-11-14', kind: 'full', days: 1, note: 'ลาป่วย' },
+    { id: 3, employee_id: 2, date: '2026-11-22', kind: 'half', days: 0.5, note: 'อื่นๆ: ไปธุระที่อำเภอ' }
   ],
   sources: [
     { id: 12, kind: 'sales', link: 'https://docs.google.com/spreadsheets/d/17IveDD32e4BigyGuNw8UMnEXctrv2goeSyRLYc1M93k/edit', month: '2026-11', status: 'ok', trip_count: 0, last_synced: now, created_at: now },
