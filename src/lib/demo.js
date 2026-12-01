@@ -51,6 +51,7 @@ for (const [m, src] of [['2026-10', 11], ['2026-11', 12]]) {
         id: id++, source_id: src, date: `${m}-${String(d).padStart(2, '0')}`, plant: k % 3 === 2 ? 2 : 1, seq: k + 1,
         site: sites[(d + k) % sites.length].split(' / ')[0], job_type: ['เทพื้น', 'เทคาน', 'เทฟุตติ้ง'][k % 3],
         customer: customers[k === 2 ? (d + 1) % customers.length : (d + k) % customers.length], queue, price, transport: 0, overtime: 0, total: queue * price,
+        drivers: Array.from({ length: Math.max(1, Math.round(queue / 5)) }, (_, j) => [1, 2, 7, 9, 10, 12, 13][(d + j + k) % 7]).join('.') + (k === 0 ? '(นพ)' : ''),
         pay_type: k % 4 === 1 ? 'เครดิต' : 'เงินสด', pay_status: k % 4 === 1 ? null : (d + k) % 3 ? 'โอนแล้ว' : 'รอโอน', salesperson: who
       });
     }

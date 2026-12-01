@@ -19,3 +19,18 @@ const p3 = calcPay({ month: '2026-11', periodId: 3, emp: mix, trips, leaves });
 assert.equal(p3.fee, 40); assert.equal(p3.wage, (30 - 1.5) * 400); assert.equal(p3.social, 600);
 assert.equal(p3.net, 40 - 1.2 + 11400 - 600);
 console.log('pay OK');
+
+const { countTrucks, calcLoadPay, calcDailyPay } = await import('../src/lib/pay.js');
+assert.equal(countTrucks('1,2,6,8,8,12(นพ)'), 6);
+assert.equal(countTrucks('1.2.6.8.8.12(นพ)'), 6);
+assert.equal(countTrucks('9.1(บอม).1'), 3);
+assert.equal(countTrucks('1.3.10.8.1.3.10.8.1.10\n8.1'), 12);
+assert.equal(countTrucks('7.10.'), 2);
+assert.equal(countTrucks(''), 0);
+const ld = calcLoadPay({ month: '2026-11', periodId: 3, emp: { trip_rate: 10, plant: 2, daily_wage: 400, social_security: 600 },
+  sales: [{ date: '2026-11-21', plant: 2, drivers: '13.13', queue: 5 }, { date: '2026-11-21', plant: 1, drivers: '1.2', queue: 5 }, { date: '2026-11-05', plant: 2, drivers: '8', queue: 3 }],
+  leaves: [{ days: 2 }] });
+assert.equal(ld.trucks, 2); assert.equal(ld.fee, 20); assert.equal(ld.wage, 28 * 400); assert.equal(ld.net, 20 - 0.6 + 11200 - 600);
+const dp = calcDailyPay({ month: '2026-11', emp: { daily_wage: 350, social_security: 600 }, leaves: [] });
+assert.equal(dp.wage, 30 * 350); assert.equal(dp.net, 10500 - 600);
+console.log('loader/shovel OK');

@@ -57,3 +57,46 @@ export function calcPay({ month, periodId, emp, trips, leaves }) {
     net: fee - tax + wage - social
   };
 }
+
+// ---------- พนักงานโหลด ----------
+// นับคันจากช่องคนขับในไฟล์ตารางงาน: ทุกเลขเบอร์รถนับเป็น 1 คัน (ชื่อในวงเล็บไม่นับ)
+// "1.2.6.8.8.12(นพ)" -> 6
+export function countTrucks(str) {
+  return (String(str || '').replace(/\([^)]*\)/g, ' ').match(/\d+/g) || []).length;
+}
+
+export function calcLoadPay({ month, periodId, emp, sales, leaves }) {
+  const period = PERIODS.find((p) => p.id === periodId);
+  const rate = Number(emp?.trip_rate ?? 10);
+  const list = sales.filter((s) => (!emp?.plant || Number(s.plant) === Number(emp.plant)) && inPeriod(s.date, period));
+  const byDate = {};
+  for (const s of list) {
+    const r = (byDate[s.date] ||= { date: s.date, trucks: 0, queue: 0, jobs: 0, amount: 0 });
+    const n = countTrucks(s.drivers);
+    r.trucks += n; r.queue += Number(s.queue); r.jobs += 1; r.amount += n * rate;
+  }
+  const rows = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+  const fee = rows.reduce((a, r) => a + r.amount, 0);
+  const tax = Math.round(fee * TAX_RATE * 100) / 100;
+  const leaveDays = leaves.reduce((a, l) => a + Number(l.days), 0);
+  const isLast = periodId === 3;
+  const workDays = daysInMonth(month) - leaveDays;
+  const wage = isLast ? workDays * Number(emp?.daily_wage ?? 0) : 0;
+  const social = isLast ? Number(emp?.social_security ?? 600) : 0;
+  return {
+    rows, rate, fee, tax, wage, social, leaveDays, workDays, isLast,
+    trucks: rows.reduce((a, r) => a + r.trucks, 0),
+    net: fee - tax + wage - social
+  };
+}
+
+// ---------- พนักงานโกย ----------
+// ค่าแรงรายวันเต็มเดือน หักวันลาที่บันทึกในระบบ
+export function calcDailyPay({ month, emp, leaves }) {
+  const leaveDays = leaves.reduce((a, l) => a + Number(l.days), 0);
+  const days = daysInMonth(month);
+  const workDays = days - leaveDays;
+  const wage = workDays * Number(emp?.daily_wage ?? 0);
+  const social = Number(emp?.social_security ?? 600);
+  return { days, leaveDays, workDays, wage, social, net: wage - social };
+}

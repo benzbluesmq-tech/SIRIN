@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchLeaves, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
-import { PERIODS, calcPay } from '../lib/pay.js';
+import { fetchLeaves, fetchSales, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
+import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
 import { useTrips, driverList } from './Drivers.jsx';
 
@@ -14,7 +14,7 @@ function MoneyCard({ label, value, hint, bg, fg, solid }) {
   );
 }
 
-export default function Pay({ employees, months, month, setMonth, version }) {
+function DriverPay({ employees, months, month, setMonth, version, deptSelect }) {
   const { trips } = useTrips(month, version);
   const [leaves, setLeaves] = useState([]);
   const drivers = driverList(employees);
@@ -51,6 +51,7 @@ export default function Pay({ employees, months, month, setMonth, version }) {
       <Banner kicker={`คำนวณแยก 3 งวดต่อเดือน · ${monthLabel(month)}`} title="ค่าเที่ยว & ค่าจ้าง"
         stats={[['ยอดสุทธิงวดนี้', r ? `${baht(r.net)} ฿` : '—'], ['เที่ยวรวม', r?.tripCount ?? '—'], ['คิวรวม', r?.queue ?? '—']]} />
       <section className="card filters">
+        {deptSelect}
         <MonthSelect months={months} value={month} onChange={setMonth} />
         <Select label="คนขับ" value={driver} onChange={setDriver}
           options={drivers.map((d) => [d.nickname, `${d.nickname} · ${d.full_name.replace('นาย ', '')}`])} />
@@ -86,4 +87,107 @@ export default function Pay({ employees, months, month, setMonth, version }) {
       </Table>
     </>
   );
+}
+
+const DEPTS = [['พนักงานขับรถ', 'คนขับ'], ['พนักงานโหลด', 'พนักงานโหลด'], ['พนักงานโกย', 'พนักงานโกย']];
+const short = (e) => `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง)\s*/, '')}${e.plant ? ` (แพล้น ${e.plant})` : ''}`;
+
+function useLeaves(month, version) {
+  const [leaves, setLeaves] = useState([]);
+  useEffect(() => { if (month) fetchLeaves(month).then(setLeaves); }, [month, version]);
+  return leaves;
+}
+
+function LoaderPay({ employees, months, month, setMonth, version, deptSelect }) {
+  const staff = employees.filter((e) => e.department === 'พนักงานโหลด');
+  const [who, setWho] = useState('');
+  const [period, setPeriod] = useState('1');
+  const [sales, setSales] = useState([]);
+  const leaves = useLeaves(month, version);
+  useEffect(() => { if (!who && staff[0]) setWho(staff[0].nickname); }, [staff, who]);
+  useEffect(() => { if (month) fetchSales(month).then(setSales); }, [month, version]);
+  const emp = staff.find((e) => e.nickname === who);
+  const r = emp && month ? calcLoadPay({ month, periodId: Number(period), emp, sales, leaves: leaves.filter((l) => l.employee_id === emp.id) }) : null;
+
+  return (
+    <>
+      <Banner kicker={`ค่าโหลดนับจากเบอร์รถในไฟล์ตารางงาน · ${monthLabel(month)}`} title="ค่าโหลด & ค่าจ้าง"
+        stats={[['ยอดสุทธิงวดนี้', r ? `${baht(r.net)} ฿` : '—'], ['โหลดรวม', r ? `${r.trucks} คัน` : '—'], ['แพล้น', emp?.plant ? emp.plant : 'ทั้งหมด']]} />
+      <section className="card filters">
+        {deptSelect}
+        <MonthSelect months={months} value={month} onChange={setMonth} />
+        <Select label="พนักงานโหลด" value={who} onChange={setWho}
+          options={staff.length ? staff.map((e) => [e.nickname, short(e)]) : [['', 'ยังไม่มีพนักงานโหลด']]} />
+        <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
+      </section>
+      {r && (
+        <div className="cards">
+          <MoneyCard label="ค่าโหลด" value={baht(r.fee)} hint={`${r.trucks} คัน × ${r.rate} ฿`} bg="#DBEAFE" fg="#1D4ED8" />
+          <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าโหลด" bg="#FEE2E2" fg="#B91C1C" />
+          {r.isLast && <MoneyCard label="ค่าจ้าง" value={baht(r.wage)} hint={`${r.workDays} วัน × ${emp.daily_wage ?? 0} (ลา ${r.leaveDays} วัน)`} bg="#D1FAE5" fg="#047857" />}
+          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FCE7F3" fg="#BE185D" />}
+          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
+        </div>
+      )}
+      <Table head={['วันที่', 'งาน', 'คิว', 'จำนวนคัน', 'จำนวนเงิน']} empty="ไม่มีงานโหลดในงวดนี้ (ต้องมีไฟล์ตารางงานของเดือนนี้)">
+        {(r?.rows || []).map((d) => (
+          <tr key={d.date}>
+            <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(d.date)}</td>
+            <td>{d.jobs}</td>
+            <td>{d.queue}</td>
+            <td>{d.trucks}</td>
+            <td style={{ color: '#C2410C', fontWeight: 600 }}>{baht(d.amount)} ฿</td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  );
+}
+
+function ShovelPay({ employees, months, month, setMonth, version, deptSelect }) {
+  const staff = employees.filter((e) => e.department === 'พนักงานโกย');
+  const [who, setWho] = useState('');
+  const leaves = useLeaves(month, version);
+  useEffect(() => { if (!who && staff[0]) setWho(staff[0].nickname); }, [staff, who]);
+  const emp = staff.find((e) => e.nickname === who);
+  const mine = emp ? leaves.filter((l) => l.employee_id === emp.id) : [];
+  const r = emp && month ? calcDailyPay({ month, emp, leaves: mine }) : null;
+
+  return (
+    <>
+      <Banner kicker={`ค่าแรงรายวัน หักวันลาในระบบ · ${monthLabel(month)}`} title="ค่าจ้างพนักงานโกย"
+        stats={[['ยอดสุทธิเดือนนี้', r ? `${baht(r.net)} ฿` : '—'], ['วันทำงาน', r ? r.workDays : '—'], ['วันลา', r ? r.leaveDays : '—']]} />
+      <section className="card filters">
+        {deptSelect}
+        <MonthSelect months={months} value={month} onChange={setMonth} />
+        <Select label="พนักงานโกย" value={who} onChange={setWho}
+          options={staff.length ? staff.map((e) => [e.nickname, short(e)]) : [['', 'ยังไม่มีพนักงานโกย']]} />
+      </section>
+      {r && (
+        <div className="cards">
+          <MoneyCard label="ค่าจ้าง" value={baht(r.wage)} hint={`${r.workDays} วัน × ${emp.daily_wage ?? 0}`} bg="#D1FAE5" fg="#047857" />
+          <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FCE7F3" fg="#BE185D" />
+          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={r.leaveDays ? `ลา ${r.leaveDays} วัน จาก ${r.days} วัน` : `ไม่มีการลา · ทำงานครบ ${r.days} วัน`} bg="#EA580C" solid />
+        </div>
+      )}
+      <Table head={['วันที่ลา', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน']} empty="ไม่มีการลาในเดือนนี้ · คิดค่าแรงเต็มทุกวัน">
+        {mine.map((l) => (
+          <tr key={l.id}>
+            <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
+            <td>{l.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'}</td>
+            <td>{l.note || '—'}</td>
+            <td>{l.days}</td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  );
+}
+
+export default function Pay(props) {
+  const [dept, setDept] = useState('พนักงานขับรถ');
+  const deptSelect = <Select label="แผนก" value={dept} onChange={setDept} options={DEPTS} />;
+  if (dept === 'พนักงานโหลด') return <LoaderPay {...props} deptSelect={deptSelect} />;
+  if (dept === 'พนักงานโกย') return <ShovelPay {...props} deptSelect={deptSelect} />;
+  return <DriverPay {...props} deptSelect={deptSelect} />;
 }
