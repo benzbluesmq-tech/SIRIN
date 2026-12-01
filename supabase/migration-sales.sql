@@ -41,3 +41,8 @@ where not exists (select 1 from sources where kind = 'sales');
 grant usage on schema public to anon, authenticated, service_role;
 grant all on all tables in schema public to anon, authenticated, service_role;
 grant all on all sequences in schema public to anon, authenticated, service_role;
+
+-- แพล้นของพนักงานโหลด / พนักงานโกย
+alter table employees add column if not exists plant int;
+update employees set plant = 2 where nickname in ('ออด', 'พัน') and plant is null;
+update employees set plant = 1 where nickname in ('บิว', 'ปาล์ม') and plant is null;

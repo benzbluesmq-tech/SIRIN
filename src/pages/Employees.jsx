@@ -6,7 +6,7 @@ const DEPTS = ['พนักงานขับรถ', 'พนักงานข
 const EMPTY = {
   id: null, full_name: '', nickname: '', aliases: '', department: DEPTS[0], truck_plate: '',
   trip_rate: 90, mix: false, mix_rate: 40, mix_max_queue: 2, daily_wage: 400, social_security: 600, active: true,
-  monthly_wage: '', commission_threshold: 800, commission_rate: 10
+  monthly_wage: '', commission_threshold: 800, commission_rate: 10, plant: 1
 };
 const EMPTY_TRUCK = { plate: '', kind: '10 ล้อ', number: '' };
 
@@ -54,15 +54,17 @@ export default function Employees({ reload }) {
       return;
     }
     const n = (v) => (v === '' || v == null ? null : Number(v));
+    const drv = form.department === 'พนักงานขับรถ';
     const row = {
       full_name: form.full_name.trim(),
       nickname: form.nickname.trim().replace(/\s/g, ''),
       aliases: form.aliases.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
       department: form.department,
-      truck_plate: form.truck_plate || null,
-      trip_rate: n(form.trip_rate) ?? 0,
-      mix_rate: form.mix ? n(form.mix_rate) : null,
-      mix_max_queue: form.mix ? n(form.mix_max_queue) : null,
+      truck_plate: drv ? form.truck_plate || null : null,
+      plant: form.department === 'พนักงานโหลด' || form.department === 'พนักงานโกย' ? Number(form.plant || 1) : null,
+      trip_rate: drv || form.department === 'พนักงานโหลด' ? n(form.trip_rate) ?? 0 : 0,
+      mix_rate: drv && form.mix ? n(form.mix_rate) : null,
+      mix_max_queue: drv && form.mix ? n(form.mix_max_queue) : null,
       daily_wage: n(form.daily_wage),
       social_security: n(form.social_security) ?? 0,
       monthly_wage: form.department === 'พนักงานขาย' ? n(form.monthly_wage) : (form.id ? n(form.monthly_wage) : null),
@@ -96,7 +98,8 @@ export default function Employees({ reload }) {
       mix_max_queue: e.mix_max_queue ?? 2,
       monthly_wage: e.monthly_wage ?? '',
       commission_threshold: e.commission_threshold ?? 800,
-      commission_rate: e.commission_rate ?? 10
+      commission_rate: e.commission_rate ?? 10,
+      plant: e.plant ?? 1
     });
     setMsg(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -131,6 +134,9 @@ export default function Employees({ reload }) {
   };
 
   const isSales = form.department === 'พนักงานขาย';
+  const isDriver = form.department === 'พนักงานขับรถ';
+  const isLoader = form.department === 'พนักงานโหลด';
+  const isPlantStaff = isLoader || form.department === 'พนักงานโกย';
   const list = emps.filter((e) => (showOff === 'all' ? true : showOff === 'on' ? e.active : !e.active));
 
   return (
@@ -141,12 +147,20 @@ export default function Employees({ reload }) {
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #14B8A6' }}>
         <h2 style={{ margin: 0, fontSize: 18, color: '#0F766E' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
         <div className="filters" style={{ padding: 0 }}>
+          <Select label="1. เลือกแผนก" value={form.department} onChange={(d) => setForm((f) => ({
+            ...f, department: d,
+            // ค่าเริ่มต้นตามแผนก (เฉพาะตอนเพิ่มใหม่)
+            trip_rate: f.id ? f.trip_rate : d === 'พนักงานโหลด' ? 10 : d === 'พนักงานขับรถ' ? 90 : f.trip_rate
+          }))} options={DEPTS.map((d) => [d, d])} />
+        </div>
+        <div className="filters" style={{ padding: 0 }}>
           <Text label="ชื่อ-นามสกุล" value={form.full_name} onChange={set('full_name')} placeholder="นาย สมชาย ใจดี" />
-          <Text label={isSales ? "ชื่อเล่น (ตรงกับช่องพนักงานขายใน Sheet)" : "ชื่อเล่น (ตรงกับช่องคนขับใน Sheet)"} value={form.nickname} onChange={set('nickname')} placeholder="ชาย" />
+          <Text label={isSales ? "ชื่อเล่น (ตรงกับช่องพนักงานขายใน Sheet)" : isDriver ? "ชื่อเล่น (ตรงกับช่องคนขับใน Sheet)" : "ชื่อเล่น"} value={form.nickname} onChange={set('nickname')} placeholder="ชาย" />
           <Text label="ชื่อที่สะกดต่างใน Sheet (ไม่บังคับ)" value={form.aliases} onChange={set('aliases')} placeholder="สมชาย, ชาญ" />
-          <Select label="แผนก" value={form.department} onChange={set('department')} options={DEPTS.map((d) => [d, d])} />
-          {!isSales && <Select label="ทะเบียนรถประจำ" value={form.truck_plate} onChange={set('truck_plate')}
+          {isDriver && <Select label="ทะเบียนรถประจำ" value={form.truck_plate} onChange={set('truck_plate')}
             options={[['', '— ไม่มี —'], ...trucks.map((t) => [t.plate, `${t.plate} · เบอร์ ${t.number ?? '-'} · ${t.kind ?? ''}`])]} />}
+          {isPlantStaff && <Select label="แพล้น" value={String(form.plant || 1)} onChange={(v) => set('plant')(Number(v))}
+            options={[['1', 'แพล้น 1'], ['2', 'แพล้น 2']]} />}
           <Select label="สถานะ" value={form.active ? '1' : '0'} onChange={(v) => set('active')(v === '1')}
             options={[['1', 'ทำงานอยู่'], ['0', 'ปิดใช้งาน (ลาออก)']]} />
         </div>
@@ -160,13 +174,14 @@ export default function Employees({ reload }) {
           </div>
         ) : (
           <div className="filters" style={{ padding: 0 }}>
-            <Num label="ค่าเที่ยว" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/เที่ยว" />
+            {isDriver && <Num label="ค่าเที่ยว" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/เที่ยว" />}
+            {isLoader && <Num label="ค่าโหลด" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/คัน" />}
             <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />
             <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
-            <Select label="แบบการคิดค่าเที่ยว (ค่าเริ่มต้น)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
-              options={[['0', 'ค่าเที่ยวปกติ'], ['1', 'ค่าเที่ยวขั้นต่ำ (ตามคิว)']]} />
-            {form.mix && <Num label="ขั้นต่ำ: คิวไม่เกิน" value={form.mix_max_queue} onChange={set('mix_max_queue')} suffix="คิว" />}
-            {form.mix && <Num label="ขั้นต่ำ: จ่าย" value={form.mix_rate} onChange={set('mix_rate')} suffix="฿/เที่ยว" />}
+            {isDriver && <Select label="แบบการคิดค่าเที่ยว (ค่าเริ่มต้น)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
+              options={[['0', 'ค่าเที่ยวปกติ'], ['1', 'ค่าเที่ยวขั้นต่ำ (ตามคิว)']]} />}
+            {isDriver && form.mix && <Num label="ขั้นต่ำ: คิวไม่เกิน" value={form.mix_max_queue} onChange={set('mix_max_queue')} suffix="คิว" />}
+            {isDriver && form.mix && <Num label="ขั้นต่ำ: จ่าย" value={form.mix_rate} onChange={set('mix_rate')} suffix="฿/เที่ยว" />}
           </div>
         )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -181,16 +196,18 @@ export default function Employees({ reload }) {
           options={[['on', 'ทำงานอยู่'], ['off', 'ปิดใช้งาน'], ['all', 'ทั้งหมด']]} />
       </section>
 
-      <Table head={['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'ทะเบียน', 'ค่าเที่ยว / ค่าคอม', 'ค่าแรง', 'จัดการ']} empty="ไม่มีพนักงาน">
+      <Table head={['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'ค่าเที่ยว / ค่าโหลด / ค่าคอม', 'ค่าแรง', 'จัดการ']} empty="ไม่มีพนักงาน">
         {list.map((e) => (
           <tr key={e.id} style={e.active ? null : { opacity: 0.55 }}>
             <td style={{ fontWeight: 600 }}>{e.nickname}</td>
             <td style={{ minWidth: 180 }}>{e.full_name}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{e.department}</td>
-            <td style={{ whiteSpace: 'nowrap' }}>{e.truck_plate || '—'}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{e.department === 'พนักงานขับรถ' ? e.truck_plate || '—' : e.plant ? `แพล้น ${e.plant}` : '—'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
               {e.department === 'พนักงานขาย'
                 ? `คอม · เกิน ${e.commission_threshold ?? 800} คิว ${e.commission_rate ?? 10} ฿/คิว`
+                : e.department === 'พนักงานโหลด' ? `ค่าโหลด ${e.trip_rate ?? 0} ฿/คัน`
+                : e.department === 'พนักงานโกย' ? '—'
                 : e.mix_rate != null ? `ขั้นต่ำ · ≤${e.mix_max_queue} คิว ${e.mix_rate} / ${e.trip_rate}` : `ปกติ · ${e.trip_rate}`}
             </td>
             <td style={{ whiteSpace: 'nowrap' }}>{e.monthly_wage != null ? `${e.monthly_wage}/เดือน` : e.daily_wage != null ? `${e.daily_wage}/วัน` : '—'}</td>
