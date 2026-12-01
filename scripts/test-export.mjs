@@ -43,15 +43,15 @@ const v = (a) => s.getCell(a).value;
 assert.equal(v('A1'), 'เงินเดือนคอนกรีต ประจำเดือน พฤศจิกายน 2569 งวดที่ 1');
 assert.equal(v('B4'), 'นาย นพดล อินทร์นะนิสา (นพ)');      // ชื่อเดิมไม่เปลี่ยน
 assert.equal(s.getCell('B4').font.bold, true);              // รูปแบบเดิมอยู่ครบ
-assert.equal(v('D4'), 2);  // นพ วันที่ 2 = 2 เที่ยว
+assert.equal(v('D4'), 180);  // นพ วันที่ 2 = 2 เที่ยว = 180 บาท
 assert.equal(v('K4'), 'ลา½');
 assert.equal(v('N4'), 2); assert.equal(v('O4'), 180); assert.equal(v('T4'), 5.4); assert.equal(v('Y4'), 174.6);
 assert.equal(v('O5'), 130); // มิกซ์ 40 + 90
 // พนักงานใหม่ "ชาย" ถูกเพิ่มต่อท้ายกลุ่มพนักงานขับ
 assert.equal(v('B6'), 'นาย สมชาย ใจดี (ชาย)'); assert.equal(v('A6'), 3); assert.equal(v('O6'), 90);
 assert.equal(v('B7'), 'พนักงานทั่วไป');
-assert.equal(v('E8'), 3); assert.equal(v('N8'), 3); assert.equal(v('O8'), 30); // ออด แพล้น 2 โหลด 3 คัน
-assert.equal(v('I9'), 'ลา'); assert.equal(v('M9'), 9); assert.equal(v('Q9'), 3150); assert.equal(v('T9'), 94.5); // ปาล์ม
+assert.equal(v('E8'), 30); assert.equal(v('N8'), 3); assert.equal(v('O8'), 30); // ออด แพล้น 2 โหลด 3 คัน
+assert.equal(v('I9'), 'ลา'); assert.equal(v('C9'), 350); assert.equal(v('M9'), 9); assert.equal(v('Q9'), 3150); assert.equal(v('T9'), 94.5); // ปาล์ม
 assert.equal(s.getCell('A1').isMerged, true);
 // งวด 3 เดือน 31 วัน
 const pr3 = buildPayroll({ month: '2026-12', periodId: 3, employees, trips: [], leaves: [], sales: [] });

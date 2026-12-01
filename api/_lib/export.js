@@ -97,8 +97,9 @@ export async function fillTemplate(buf, { month, periodId, days, entries }) {
     dayCols.forEach((c, i) => {
       let v = e.cells[days[i]];
       if (i === dayCols.length - 1 && overflow.length) {
-        const extra = overflow.map((d) => e.cells[d]).filter((x) => x != null);
-        if (extra.length) v = [v, ...extra].filter((x) => x != null).join('+');
+        const vals = [v, ...overflow.map((d) => e.cells[d])].filter((x) => x != null);
+        // ช่องสุดท้ายของงวด 3 (วันที่ 30-31): รวมยอดเงินของทั้งสองวัน
+        v = vals.length && vals.every((x) => typeof x === 'number') ? vals.reduce((a, b) => a + b, 0) : vals.length ? vals.join('+') : null;
       }
       row.getCell(c).value = v ?? null;
     });

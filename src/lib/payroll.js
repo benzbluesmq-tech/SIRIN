@@ -31,11 +31,8 @@ export function buildPayroll({ month, periodId, employees, trips, leaves, sales 
     if (emp.department === 'พนักงานขับรถ') {
       const mine = trips.filter((t) => matchEmp(t.driver_name, employees)?.id === emp.id);
       const r = calcPay({ month, periodId, emp, trips: mine, leaves: myLeaves });
-      const perDay = {};
-      for (const t of mine.filter((x) => inPeriod(x.date, period))) {
-        const d = Number(t.date.slice(8, 10));
-        perDay[d] = (perDay[d] || 0) + 1;
-      }
+      // ช่องวันที่ = ค่าเที่ยวของวันนั้น (บาท)
+      const perDay = Object.fromEntries(r.rows.map((x) => [Number(x.date.slice(8, 10)), x.amount]));
       for (const d of days) cells[d] = leaveByDay[d] ? leaveMark(leaveByDay[d]) : perDay[d] || null;
       row = {
         group: 'driver', trips: r.tripCount, tripFee: r.fee,
@@ -45,7 +42,8 @@ export function buildPayroll({ month, periodId, employees, trips, leaves, sales 
       };
     } else if (emp.department === 'พนักงานโหลด') {
       const r = calcLoadPay({ month, periodId, emp, sales, leaves: myLeaves });
-      const perDay = Object.fromEntries(r.rows.map((x) => [Number(x.date.slice(8, 10)), x.trucks]));
+      // ช่องวันที่ = ค่าโหลดของวันนั้น (บาท)
+      const perDay = Object.fromEntries(r.rows.map((x) => [Number(x.date.slice(8, 10)), x.amount]));
       for (const d of days) cells[d] = leaveByDay[d] ? leaveMark(leaveByDay[d]) : perDay[d] || null;
       row = {
         group: 'general', trips: r.trucks, tripFee: r.fee,
@@ -55,7 +53,12 @@ export function buildPayroll({ month, periodId, employees, trips, leaves, sales 
       };
     } else if (emp.department === 'พนักงานโกย') {
       const r = calcDailyPay({ month, periodId, emp, leaves: myLeaves });
-      for (const d of days) cells[d] = leaveByDay[d] ? leaveMark(leaveByDay[d]) : (r.salaried ? null : 1);
+      // ช่องวันที่ = ค่าแรงของวันนั้น (บาท) · ลาครึ่งวันได้ครึ่งหนึ่ง
+      const daily = Number(emp.daily_wage ?? 0);
+      for (const d of days) {
+        const l = leaveByDay[d];
+        cells[d] = r.salaried ? (l ? leaveMark(l) : null) : l ? (l.kind === 'half' ? daily / 2 : leaveMark(l)) : daily;
+      }
       row = {
         group: 'general', trips: null, tripFee: null,
         wageDays: r.salaried ? null : r.workDays, wage: r.wage || null,
