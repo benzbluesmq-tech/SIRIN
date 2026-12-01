@@ -116,3 +116,86 @@ export function toDownloadUrl(link) {
   if (/^https?:\/\/.+\.xlsx?(\?|$)/i.test(s)) return s;
   return null;
 }
+
+// ---------- ตารางงาน (ยอดขาย) ----------
+const TH_FULL_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม',
+  'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+// "ตารางวางงาน สิระชัยคอนกรีต 2 ประจำวันพุธ 4 พฤศจิกายน 69" -> { date, plant }
+export function parseSalesHeader(text) {
+  const s = String(text || '');
+  if (!s.includes('ตารางวางงาน')) return null;
+  const m = s.match(new RegExp(`(\\d{1,2})\\s*(${TH_FULL_MONTHS.join('|')})\\s*(\\d{2,4})`));
+  if (!m) return null;
+  let y = Number(m[3]);
+  if (y < 100) y = 2500 + y - 543; else if (y > 2400) y -= 543;
+  const plant = /คอนกรีต\s*2/.test(s) ? 2 : 1;
+  return { date: fmt(y, TH_FULL_MONTHS.indexOf(m[2]) + 1, Number(m[1])), plant };
+}
+
+export const cleanName = (v) => String(v ?? '').replace(/\s+/g, '').replace(/^คุณ/, '');
+const lead = (v) => {
+  const m = String(v ?? '').replace(/,/g, '').match(/^\s*(-?\d+(\.\d+)?)/);
+  return m ? Number(m[1]) : null;
+};
+
+export function parseSalesRows(rows) {
+  const out = [];
+  let cur = null;
+  for (const r of rows) {
+    if (!r) continue;
+    const h = parseSalesHeader(r[0]);
+    if (h) { cur = h; continue; }
+    if (!cur) continue;
+    const seq = num(r[0]);
+    const qty = num(r[10]);
+    const site = String(r[2] ?? '').trim();
+    if (!seq || !site || qty == null || qty <= 0) continue;
+    const price = lead(r[11]);
+    const transport = lead(r[12]) || 0;
+    const overtime = lead(r[13]) || 0;
+    let total = num(r[14]);
+    if (total == null) total = (price || 0) * qty + transport + overtime;
+    out.push({
+      date: cur.date,
+      plant: cur.plant,
+      seq,
+      time: String(r[1] ?? '').trim() || null,
+      site,
+      job_type: String(r[3] ?? '').trim() || null,
+      pay_type: String(r[4] ?? '').trim() || null,
+      pay_status: String(r[6] ?? '').trim() || null,
+      customer: String(r[7] ?? '').replace(/\s+/g, ' ').trim() || null,
+      strength: String(r[9] ?? '').trim() || null,
+      queue: qty,
+      price,
+      transport,
+      overtime,
+      total,
+      truck_type: String(r[15] ?? '').trim() || null,
+      salesperson: cleanName(r[17]) || null,
+      drivers: String(r[18] ?? '').replace(/\s+/g, ' ').trim() || null
+    });
+  }
+  return out;
+}
+
+const majorityMonth = (list) => {
+  const count = {};
+  for (const t of list) count[t.date.slice(0, 7)] = (count[t.date.slice(0, 7)] || 0) + 1;
+  return Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+};
+
+// แยกชนิดไฟล์อัตโนมัติ: ตารางงาน (ยอดขาย) หรือ ไฟล์น้ำมัน (เที่ยววิ่ง)
+export function parseAny(buf) {
+  const wb = XLSX.read(buf, { type: 'buffer', cellDates: true });
+  const sheets = wb.SheetNames.map((n) => [n, XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' })]);
+  const isSales = sheets.some(([, rows]) => rows.slice(0, 5).some((r) => parseSalesHeader(r?.[0])));
+  if (isSales) {
+    const all = sheets.flatMap(([, rows]) => parseSalesRows(rows));
+    const month = majorityMonth(all);
+    return { kind: 'sales', month, rows: all.filter((s) => s.date.slice(0, 7) === month) };
+  }
+  const { month, trips } = parseWorkbook(buf);
+  return { kind: 'trips', month, rows: trips };
+}

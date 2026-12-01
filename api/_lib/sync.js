@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
-import { parseWorkbook, toDownloadUrl } from './parse.js';
+import { parseAny, toDownloadUrl } from './parse.js';
 
 export const MAX_MONTHS = 12;
+const TABLE = { trips: 'trips', sales: 'sales' };
 
 export function db() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -10,7 +11,7 @@ export function db() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-// ดึงไฟล์ของ source แล้วแทนที่เที่ยววิ่งของ source นั้น
+// ดึงไฟล์ของ source (ไฟล์น้ำมัน = เที่ยววิ่ง, ตารางงาน = ยอดขาย) แล้วแทนที่ข้อมูลของ source นั้น
 export async function syncSource(sb, source) {
   const url = toDownloadUrl(source.link);
   try {
@@ -21,22 +22,24 @@ export async function syncSource(sb, source) {
       throw new Error('เปิดไฟล์ไม่ได้ — ตั้งแชร์เป็น "ทุกคนที่มีลิงก์ดูได้"');
     }
     const buf = Buffer.from(await res.arrayBuffer());
-    const { month, trips } = parseWorkbook(buf);
-    if (!month) throw new Error('ไม่พบข้อมูลเที่ยววิ่งในไฟล์');
+    const { kind, month, rows } = parseAny(buf);
+    if (!month) throw new Error('ไม่พบข้อมูลในไฟล์ (ต้องเป็นไฟล์น้ำมันหรือไฟล์ตารางงาน)');
 
-    // เดือนนี้มีไฟล์อื่นอยู่แล้ว -> ไฟล์ใหม่แทนที่ไฟล์เก่า
-    const { data: same } = await sb.from('sources').select('id').eq('month', month).neq('id', source.id);
+    // เดือนเดียวกัน ชนิดเดียวกัน -> ไฟล์ใหม่แทนที่ไฟล์เก่า
+    const { data: same } = await sb.from('sources').select('id').eq('month', month).eq('kind', kind).neq('id', source.id);
     if (same?.length) await sb.from('sources').delete().in('id', same.map((s) => s.id));
 
-    await sb.from('trips').delete().eq('source_id', source.id);
-    for (let i = 0; i < trips.length; i += 500) {
-      const chunk = trips.slice(i, i + 500).map((t) => ({ ...t, source_id: source.id }));
-      const { error } = await sb.from('trips').insert(chunk);
+    const table = TABLE[kind];
+    for (const t of Object.values(TABLE)) await sb.from(t).delete().eq('source_id', source.id);
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500).map((t) => ({ ...t, source_id: source.id }));
+      const { error } = await sb.from(table).insert(chunk);
       if (error) throw new Error(error.message);
     }
-    const row = { month, status: 'ok', message: null, trip_count: trips.length, last_synced: new Date().toISOString() };
-    await sb.from('sources').update(row).eq('id', source.id);
-    await enforceRetention(sb);
+    const row = { kind, month, status: 'ok', message: null, trip_count: rows.length, last_synced: new Date().toISOString() };
+    const { error } = await sb.from('sources').update(row).eq('id', source.id);
+    if (error) throw new Error(error.message);
+    await enforceRetention(sb, kind);
     return { id: source.id, ...row };
   } catch (e) {
     const row = { status: 'error', message: String(e.message || e), last_synced: new Date().toISOString() };
@@ -45,15 +48,22 @@ export async function syncSource(sb, source) {
   }
 }
 
-// เก็บสูงสุด 12 เดือน — เกินแล้วลบเดือนเก่าที่สุด
-export async function enforceRetention(sb) {
-  const { data } = await sb.from('sources').select('id, month').order('month', { ascending: false, nullsFirst: false });
+// เก็บสูงสุด 12 เดือนต่อชนิดไฟล์ — เกินแล้วลบเดือนเก่าที่สุด
+export async function enforceRetention(sb, kind) {
+  const { data } = await sb.from('sources').select('id, month').eq('kind', kind).order('month', { ascending: false, nullsFirst: false });
   const extra = (data || []).filter((s) => s.month).slice(MAX_MONTHS);
   if (extra.length) await sb.from('sources').delete().in('id', extra.map((s) => s.id));
 }
 
-export async function latestSource(sb) {
-  const { data, error } = await sb.from('sources').select('*').order('month', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(1);
+// ไฟล์เดือนล่าสุดของแต่ละชนิด (ใช้ดึงอัตโนมัติ)
+export async function latestSources(sb) {
+  const { data, error } = await sb.from('sources').select('*').order('month', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false });
   if (error) throw new Error('ฐานข้อมูล: ' + error.message);
-  return data?.[0] || null;
+  const seen = new Set();
+  return (data || []).filter((s) => {
+    const k = s.kind || 'trips';
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }

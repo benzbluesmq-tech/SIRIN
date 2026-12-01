@@ -1,0 +1,146 @@
+import { useEffect, useMemo, useState } from 'react';
+import { fetchSales, fetchLeaves, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
+import { commission, salesWage } from '../lib/commission.js';
+import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
+
+function MoneyCard({ label, value, hint, bg, fg, solid }) {
+  return (
+    <div className="mcard" style={{ background: bg, boxShadow: solid ? `0 8px 20px ${bg}55` : 'none' }}>
+      <span style={{ color: solid ? 'rgba(255,255,255,.9)' : fg }}>{label}</span>
+      <b style={{ color: solid ? '#fff' : fg }}>{value}</b>
+      <small style={solid ? { color: 'rgba(255,255,255,.85)' } : null}>{hint}</small>
+    </div>
+  );
+}
+
+const q = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 });
+
+export default function Sales({ employees, months, month, setMonth, version }) {
+  const [sales, setSales] = useState([]);
+  const [leaves, setLeaves] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [who, setWho] = useState('');
+
+  useEffect(() => {
+    if (!month) return;
+    let live = true;
+    setLoading(true);
+    Promise.all([fetchSales(month), fetchLeaves(month)])
+      .then(([s, l]) => { if (live) { setSales(s); setLeaves(l); } })
+      .finally(() => live && setLoading(false));
+    return () => { live = false; };
+  }, [month, version]);
+
+  // รวมยอดรายพนักงานขาย (จับคู่ชื่อในชีตกับข้อมูลพนักงาน)
+  const people = useMemo(() => {
+    const map = {};
+    for (const s of sales) {
+      const emp = matchEmployee(s.salesperson, employees);
+      const key = emp?.nickname || s.salesperson || 'ไม่ระบุ';
+      const p = (map[key] ||= { key, emp, jobs: 0, queue: 0, total: 0 });
+      p.jobs += 1;
+      p.queue += Number(s.queue);
+      p.total += Number(s.total || 0);
+    }
+    for (const e of employees.filter((x) => x.department === 'พนักงานขาย')) {
+      map[e.nickname] ||= { key: e.nickname, emp: e, jobs: 0, queue: 0, total: 0 };
+    }
+    return Object.values(map)
+      .map((p) => ({ ...p, com: commission(p.queue, p.emp) }))
+      .sort((a, b) => b.queue - a.queue);
+  }, [sales, employees]);
+
+  const sel = people.find((p) => p.key === who);
+  const rows = sales
+    .filter((s) => !who || (matchEmployee(s.salesperson, employees)?.nickname || s.salesperson || 'ไม่ระบุ') === who)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.plant - b.plant) || (a.seq - b.seq));
+  const totQueue = rows.reduce((s, r) => s + Number(r.queue), 0);
+  const totSales = rows.reduce((s, r) => s + Number(r.total || 0), 0);
+
+  const wage = sel ? salesWage({ month, emp: sel.emp, leaves: leaves.filter((l) => l.employee_id === sel.emp?.id) }) : null;
+  const net = sel ? wage.base + sel.com.amount - wage.social : 0;
+  const pct = sel ? Math.min(100, (sel.queue / sel.com.threshold) * 100) : 0;
+
+  return (
+    <>
+      <Banner kicker={`ยอดขายและค่าคอมมิชชั่น · ${monthLabel(month)}`} title="ยอดขาย"
+        stats={[['ยอดขายรวม', `${baht(totSales)} ฿`], ['คิวรวม', q(totQueue)], ['จำนวนงาน', rows.length]]} />
+      <section className="card filters">
+        <MonthSelect months={months} value={month} onChange={setMonth} />
+        <Select label="พนักงานขาย" value={who} onChange={setWho}
+          options={[['', 'ทั้งหมด'], ...people.map((p) => [p.key, p.emp ? `${p.key} · ${p.emp.full_name.replace('นาย ', '').replace('นาง ', '').replace('นางสาว ', '')}` : p.key])]} />
+      </section>
+
+      {!who && (
+        <Table head={['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายเดือนนี้'}>
+          {people.map((p) => (
+            <tr key={p.key} style={{ cursor: 'pointer' }} onClick={() => setWho(p.key)}>
+              <td style={{ fontWeight: 600 }}>{p.key}{!p.emp && <span className="pill" style={{ marginLeft: 8, background: '#F1F5F9', color: '#64748B' }}>ยังไม่อยู่ในรายชื่อพนักงาน</span>}</td>
+              <td>{p.jobs}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{q(p.queue)} คิว</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{baht(p.total)} ฿</td>
+              <td style={{ whiteSpace: 'nowrap', fontWeight: 600, color: p.com.amount ? '#BE185D' : '#94A3B8' }}>
+                {p.com.amount ? `${baht(p.com.amount)} ฿` : `0 ฿ (ยังไม่ถึง ${p.com.threshold} คิว)`}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+
+      {sel && (
+        <>
+          <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 14 }}>
+              <b>คิวรวมเดือนนี้ {q(sel.queue)} คิว</b>
+              <span style={{ color: '#64748B' }}>เกณฑ์ค่าคอม {sel.com.threshold} คิว · ส่วนที่เกินจ่ายคิวละ {sel.com.rate} ฿</span>
+            </div>
+            <div style={{ height: 14, borderRadius: 999, background: '#FCE7F3', overflow: 'hidden' }}>
+              <div style={{ width: `${pct}%`, height: '100%', background: sel.queue > sel.com.threshold ? '#DB2777' : '#F9A8D4' }} />
+            </div>
+            <small style={{ color: '#64748B' }}>
+              {sel.queue > sel.com.threshold
+                ? `เกินเกณฑ์ ${q(sel.com.extra)} คิว`
+                : `อีก ${q(sel.com.threshold - sel.queue)} คิว จะเริ่มได้ค่าคอม`}
+            </small>
+          </section>
+          <div className="cards">
+            <MoneyCard label="ค่าคอมมิชชั่น" value={`${baht(sel.com.amount)} ฿`} hint={`${q(sel.com.extra)} คิว × ${sel.com.rate} ฿`} bg="#FCE7F3" fg="#BE185D" />
+            {sel.emp ? (
+              <>
+                <MoneyCard label={wage.monthly ? 'เงินเดือน' : 'ค่าแรง'} value={`${baht(wage.base)} ฿`}
+                  hint={wage.monthly ? `ลา ${wage.leaveDays} วัน` : `${wage.workDays} วัน × ${sel.emp.daily_wage ?? 0} (ลา ${wage.leaveDays} วัน)`} bg="#D1FAE5" fg="#047857" />
+                <MoneyCard label="ประกันสังคม" value={`−${baht(wage.social)} ฿`} hint="ต่อเดือน" bg="#FEE2E2" fg="#B91C1C" />
+                <MoneyCard label="ยอดสุทธิ" value={`${baht(net)} ฿`} hint="ค่าแรง + ค่าคอม − ประกันสังคม" bg="#DB2777" solid />
+              </>
+            ) : (
+              <div className="msg" style={{ background: '#F1F5F9', color: '#475569', alignSelf: 'center' }}>
+                เพิ่ม "{sel.key}" ในหน้าพนักงาน (แผนกพนักงานขาย) เพื่อคำนวณเงินเดือนและยอดสุทธิ
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <Table head={['วันที่', 'หน้างาน', 'ลูกค้า', 'คิว', 'ราคา/คิว', 'ยอดรวม', 'พนักงานขาย', 'การชำระ']}
+        empty={loading ? 'กำลังโหลด…' : 'ไม่มีรายการขาย'}>
+        {rows.map((s) => (
+          <tr key={s.id}>
+            <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(s.date)}{s.plant === 2 && <span className="pill" style={{ marginLeft: 6, background: '#EDE9FE', color: '#6D28D9' }}>แพลนต์ 2</span>}</td>
+            <td style={{ minWidth: 160 }}>{s.site}<div style={{ fontSize: 12, color: '#64748B' }}>{s.job_type}</div></td>
+            <td style={{ minWidth: 160 }}>{s.customer}</td>
+            <td style={{ whiteSpace: 'nowrap' }}><span className="pill" style={{ background: '#FCE7F3', color: '#BE185D' }}>{q(s.queue)} คิว</span></td>
+            <td style={{ whiteSpace: 'nowrap' }}>{s.price != null ? baht(s.price) : '—'}</td>
+            <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{baht(s.total)} ฿</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{s.salesperson || '—'}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>
+              <span className="pill" style={/แล้ว/.test(s.pay_status || '') ? { background: '#D1FAE5', color: '#047857' }
+                : s.pay_type?.startsWith('เครดิต') ? { background: '#E0E7FF', color: '#3730A3' } : { background: '#FEF3C7', color: '#B45309' }}>
+                {s.pay_type?.startsWith('เครดิต') ? s.pay_type : s.pay_status || s.pay_type || '—'}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  );
+}

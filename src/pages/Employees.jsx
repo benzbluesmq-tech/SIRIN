@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { sb, DEMO } from '../lib/supabase.js';
 import { Banner, Select, Table } from '../ui.jsx';
 
-const DEPTS = ['พนักงานขับรถ', 'พนักงานโหลด', 'พนักงานโกย'];
+const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
 const EMPTY = {
   id: null, full_name: '', nickname: '', aliases: '', department: DEPTS[0], truck_plate: '',
-  trip_rate: 90, mix: false, mix_rate: 40, mix_max_queue: 2, daily_wage: 400, social_security: 600, active: true
+  trip_rate: 90, mix: false, mix_rate: 40, mix_max_queue: 2, daily_wage: 400, social_security: 600, active: true,
+  monthly_wage: '', commission_threshold: 800, commission_rate: 10
 };
 const EMPTY_TRUCK = { plate: '', kind: '10 ล้อ', number: '' };
 
@@ -64,6 +65,9 @@ export default function Employees({ reload }) {
       mix_max_queue: form.mix ? n(form.mix_max_queue) : null,
       daily_wage: n(form.daily_wage),
       social_security: n(form.social_security) ?? 0,
+      monthly_wage: form.department === 'พนักงานขาย' ? n(form.monthly_wage) : (form.id ? n(form.monthly_wage) : null),
+      commission_threshold: n(form.commission_threshold) ?? 800,
+      commission_rate: n(form.commission_rate) ?? 10,
       active: form.active
     };
     let res;
@@ -89,7 +93,10 @@ export default function Employees({ reload }) {
       truck_plate: e.truck_plate || '',
       mix: e.mix_rate != null,
       mix_rate: e.mix_rate ?? 40,
-      mix_max_queue: e.mix_max_queue ?? 2
+      mix_max_queue: e.mix_max_queue ?? 2,
+      monthly_wage: e.monthly_wage ?? '',
+      commission_threshold: e.commission_threshold ?? 800,
+      commission_rate: e.commission_rate ?? 10
     });
     setMsg(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -123,34 +130,45 @@ export default function Employees({ reload }) {
     refresh();
   };
 
+  const isSales = form.department === 'พนักงานขาย';
   const list = emps.filter((e) => (showOff === 'all' ? true : showOff === 'on' ? e.active : !e.active));
 
   return (
     <>
       <Banner kicker="เพิ่ม แก้ไข และปิดใช้งานพนักงาน / รถ" title="พนักงาน"
-        stats={[['พนักงานทั้งหมด', emps.filter((e) => e.active).length], ['คนขับ', emps.filter((e) => e.active && e.department === 'พนักงานขับรถ').length], ['รถ', trucks.length]]} />
+        stats={[['พนักงานทั้งหมด', emps.filter((e) => e.active).length], ['คนขับ', emps.filter((e) => e.active && e.department === 'พนักงานขับรถ').length], ['พนักงานขาย', emps.filter((e) => e.active && e.department === 'พนักงานขาย').length]]} />
 
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #14B8A6' }}>
         <h2 style={{ margin: 0, fontSize: 18, color: '#0F766E' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
         <div className="filters" style={{ padding: 0 }}>
           <Text label="ชื่อ-นามสกุล" value={form.full_name} onChange={set('full_name')} placeholder="นาย สมชาย ใจดี" />
-          <Text label="ชื่อเล่น (ตรงกับช่องคนขับใน Sheet)" value={form.nickname} onChange={set('nickname')} placeholder="ชาย" />
+          <Text label={isSales ? "ชื่อเล่น (ตรงกับช่องพนักงานขายใน Sheet)" : "ชื่อเล่น (ตรงกับช่องคนขับใน Sheet)"} value={form.nickname} onChange={set('nickname')} placeholder="ชาย" />
           <Text label="ชื่อที่สะกดต่างใน Sheet (ไม่บังคับ)" value={form.aliases} onChange={set('aliases')} placeholder="สมชาย, ชาญ" />
           <Select label="แผนก" value={form.department} onChange={set('department')} options={DEPTS.map((d) => [d, d])} />
-          <Select label="ทะเบียนรถประจำ" value={form.truck_plate} onChange={set('truck_plate')}
-            options={[['', '— ไม่มี —'], ...trucks.map((t) => [t.plate, `${t.plate} · เบอร์ ${t.number ?? '-'} · ${t.kind ?? ''}`])]} />
+          {!isSales && <Select label="ทะเบียนรถประจำ" value={form.truck_plate} onChange={set('truck_plate')}
+            options={[['', '— ไม่มี —'], ...trucks.map((t) => [t.plate, `${t.plate} · เบอร์ ${t.number ?? '-'} · ${t.kind ?? ''}`])]} />}
           <Select label="สถานะ" value={form.active ? '1' : '0'} onChange={(v) => set('active')(v === '1')}
             options={[['1', 'ทำงานอยู่'], ['0', 'ปิดใช้งาน (ลาออก)']]} />
         </div>
-        <div className="filters" style={{ padding: 0 }}>
-          <Num label="ค่าเที่ยว" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/เที่ยว" />
-          <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />
-          <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
-          <Select label="แบบการคิดค่าเที่ยว (ค่าเริ่มต้น)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
-            options={[['0', 'ค่าเที่ยวปกติ'], ['1', 'ค่าเที่ยวขั้นต่ำ (ตามคิว)']]} />
-          {form.mix && <Num label="ขั้นต่ำ: คิวไม่เกิน" value={form.mix_max_queue} onChange={set('mix_max_queue')} suffix="คิว" />}
-          {form.mix && <Num label="ขั้นต่ำ: จ่าย" value={form.mix_rate} onChange={set('mix_rate')} suffix="฿/เที่ยว" />}
-        </div>
+        {isSales ? (
+          <div className="filters" style={{ padding: 0 }}>
+            <Num label="เงินเดือน (เว้นว่าง = คิดรายวัน)" value={form.monthly_wage} onChange={set('monthly_wage')} suffix="฿/เดือน" />
+            {form.monthly_wage === '' && <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />}
+            <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
+            <Num label="ค่าคอม: เริ่มนับเมื่อเกิน" value={form.commission_threshold} onChange={set('commission_threshold')} suffix="คิว" />
+            <Num label="ค่าคอม: จ่าย" value={form.commission_rate} onChange={set('commission_rate')} suffix="฿/คิว" />
+          </div>
+        ) : (
+          <div className="filters" style={{ padding: 0 }}>
+            <Num label="ค่าเที่ยว" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/เที่ยว" />
+            <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />
+            <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
+            <Select label="แบบการคิดค่าเที่ยว (ค่าเริ่มต้น)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
+              options={[['0', 'ค่าเที่ยวปกติ'], ['1', 'ค่าเที่ยวขั้นต่ำ (ตามคิว)']]} />
+            {form.mix && <Num label="ขั้นต่ำ: คิวไม่เกิน" value={form.mix_max_queue} onChange={set('mix_max_queue')} suffix="คิว" />}
+            {form.mix && <Num label="ขั้นต่ำ: จ่าย" value={form.mix_rate} onChange={set('mix_rate')} suffix="฿/เที่ยว" />}
+          </div>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button type="button" className="btn" onClick={save}>{form.id ? 'บันทึกการแก้ไข' : '+ เพิ่มพนักงาน'}</button>
           {form.id && <button type="button" className="btn ghost" onClick={() => { setForm(EMPTY); setMsg(null); }}>ยกเลิก</button>}
@@ -163,7 +181,7 @@ export default function Employees({ reload }) {
           options={[['on', 'ทำงานอยู่'], ['off', 'ปิดใช้งาน'], ['all', 'ทั้งหมด']]} />
       </section>
 
-      <Table head={['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'ทะเบียน', 'ค่าเที่ยว', 'ค่าแรง/วัน', 'จัดการ']} empty="ไม่มีพนักงาน">
+      <Table head={['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'ทะเบียน', 'ค่าเที่ยว / ค่าคอม', 'ค่าแรง', 'จัดการ']} empty="ไม่มีพนักงาน">
         {list.map((e) => (
           <tr key={e.id} style={e.active ? null : { opacity: 0.55 }}>
             <td style={{ fontWeight: 600 }}>{e.nickname}</td>
@@ -171,9 +189,11 @@ export default function Employees({ reload }) {
             <td style={{ whiteSpace: 'nowrap' }}>{e.department}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{e.truck_plate || '—'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              {e.mix_rate != null ? `ขั้นต่ำ · ≤${e.mix_max_queue} คิว ${e.mix_rate} / ${e.trip_rate}` : `ปกติ · ${e.trip_rate}`}
+              {e.department === 'พนักงานขาย'
+                ? `คอม · เกิน ${e.commission_threshold ?? 800} คิว ${e.commission_rate ?? 10} ฿/คิว`
+                : e.mix_rate != null ? `ขั้นต่ำ · ≤${e.mix_max_queue} คิว ${e.mix_rate} / ${e.trip_rate}` : `ปกติ · ${e.trip_rate}`}
             </td>
-            <td>{e.daily_wage ?? '—'}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{e.monthly_wage != null ? `${e.monthly_wage}/เดือน` : e.daily_wage != null ? `${e.daily_wage}/วัน` : '—'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
               <button type="button" className="link" onClick={() => edit(e)}>แก้ไข</button>
               <button type="button" className={'link' + (e.active ? ' red' : '')} onClick={() => toggle(e)}>

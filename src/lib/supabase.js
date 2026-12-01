@@ -29,7 +29,7 @@ export const monthRange = (m) => {
 
 // จับคู่ชื่อคนขับในชีต กับพนักงาน
 export function matchEmployee(name, employees) {
-  const n = String(name || '').replace(/\s/g, '');
+  const n = String(name || '').replace(/\s/g, '').replace(/^คุณ/, '');
   return employees.find((e) => e.nickname === n || (e.aliases || []).includes(n)) || null;
 }
 
@@ -39,6 +39,19 @@ export async function fetchTrips(month) {
   for (let i = 0; ; i += 1000) {
     const { data, error } = await sb.from('trips').select('*').gte('date', from).lte('date', to)
       .order('date').order('truck_plate').order('trip_no').range(i, i + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) break;
+  }
+  return out;
+}
+
+export async function fetchSales(month) {
+  const [from, to] = monthRange(month);
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from('sales').select('*').gte('date', from).lte('date', to)
+      .order('date').range(i, i + 999);
     if (error) throw error;
     out.push(...data);
     if (data.length < 1000) break;

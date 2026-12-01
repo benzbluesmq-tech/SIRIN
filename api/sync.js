@@ -1,7 +1,7 @@
 // POST /api/sync  { link }      -> เพิ่มไฟล์ใหม่แล้วดึงข้อมูล
 // POST /api/sync  { sourceId }  -> ดึงไฟล์เดิมซ้ำ
-// POST /api/sync  {}            -> ดึงไฟล์เดือนล่าสุด
-import { db, syncSource, latestSource } from './_lib/sync.js';
+// POST /api/sync  {}            -> ดึงไฟล์เดือนล่าสุดทุกชนิด
+import { db, syncSource, latestSources } from './_lib/sync.js';
 import { toDownloadUrl } from './_lib/parse.js';
 
 export default async function handler(req, res) {
@@ -19,7 +19,10 @@ export default async function handler(req, res) {
       const { data } = await sb.from('sources').select('*').eq('id', body.sourceId).single();
       source = data;
     } else {
-      source = await latestSource(sb);
+      const list = await latestSources(sb);
+      const results = [];
+      for (const s of list) results.push(await syncSource(sb, s));
+      return res.status(200).json(results[0] || { error: 'ยังไม่มีไฟล์ข้อมูล' });
     }
     if (!source) return res.status(404).json({ error: 'ยังไม่มีไฟล์ข้อมูล' });
     const result = await syncSource(sb, source);

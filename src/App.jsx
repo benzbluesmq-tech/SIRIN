@@ -6,11 +6,13 @@ import Leave from './pages/Leave.jsx';
 import Pay from './pages/Pay.jsx';
 import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
+import Sales from './pages/Sales.jsx';
 
 const PAGES = [
   { id: 'drivers', label: 'คนขับ', color: '#2563EB', icon: Icons.truck, C: Drivers },
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#059669', icon: Icons.cal, C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#EA580C', icon: Icons.coin, C: Pay },
+  { id: 'sales', label: 'ยอดขาย', color: '#DB2777', icon: Icons.chart, C: Sales },
   { id: 'emp', label: 'พนักงาน', color: '#0D9488', icon: Icons.people, C: Employees },
   { id: 'db', label: 'ฐานข้อมูล', color: '#7C3AED', icon: Icons.db, C: Database }
 ];
@@ -43,10 +45,15 @@ export default function App() {
     load().then((srcs) => {
       const months = srcs.map((s) => s.month).filter(Boolean);
       setMonth((m) => m || months[0] || '');
-      const latest = srcs[0];
-      // ดึงอัตโนมัติถ้าไฟล์ล่าสุดยังไม่เคยดึง หรือดึงไว้นานเกิน 2 ชม.
-      if (latest && (!latest.last_synced || Date.now() - new Date(latest.last_synced) > TWO_HOURS)) {
-        runSync({ sourceId: latest.id }).then(afterSync).catch(afterSync);
+      // ดึงอัตโนมัติ: ไฟล์ล่าสุดของแต่ละชนิด ถ้ายังไม่เคยดึง หรือดึงไว้นานเกิน 2 ชม.
+      const seen = new Set();
+      for (const s of srcs) {
+        const k = s.kind || 'trips';
+        if (seen.has(k)) continue;
+        seen.add(k);
+        if (!s.last_synced || Date.now() - new Date(s.last_synced) > TWO_HOURS) {
+          runSync({ sourceId: s.id }).then(afterSync).catch(afterSync);
+        }
       }
     });
     const t = setInterval(() => runSync({}).then(afterSync).catch(() => {}), TWO_HOURS);

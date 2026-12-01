@@ -9,6 +9,10 @@ const employees = drivers.map(([n, f, p], i) => ({
   trip_rate: 90, mix_rate: n === 'มิกซ์' ? 40 : null, mix_max_queue: n === 'มิกซ์' ? 2 : null,
   daily_wage: 400, social_security: 600, active: true
 }));
+employees.push(
+  { id: 20, seq: 20, full_name: 'คุณ นอร์ท (ตัวอย่าง)', nickname: 'นอร์ท', aliases: [], department: 'พนักงานขาย', monthly_wage: 15000, daily_wage: null, social_security: 600, commission_threshold: 800, commission_rate: 10, trip_rate: 0, active: true },
+  { id: 21, seq: 21, full_name: 'คุณ วาสนา (ตัวอย่าง)', nickname: 'วาสนา', aliases: [], department: 'พนักงานขาย', monthly_wage: null, daily_wage: 400, social_security: 600, commission_threshold: 800, commission_rate: 10, trip_rate: 0, active: true }
+);
 const sites = ['หัวโพ / บจก.จงเจี้ยน', 'ท่ากระทุ่ม / บจก.พีที ควอลิตี้', 'บึงกระจับ เฟส19 / บจก.ปารวตี', 'หนองอ้อ / คุณทนงศักดิ์',
   'ดอนขมิ้น / คุณไพรัตน์', 'บ้านบ่อ / คุณกมลชนก', 'หนองกบ / คุณก้อง', 'ท่าชุมพล / บจก.แอลเคพี บิวดิ้ง 2017'];
 const trips = [];
@@ -30,9 +34,28 @@ for (const m of ['2026-10', '2026-11']) {
     });
   }
 }
+const customers = ['บริษัท จงเจี้ยน เอ็นจิเนียริ่ง จำกัด', 'บริษัท พี.ที. ควอลิตี้เอ็นจิเนียริ่ง จำกัด', 'คุณยุพา จงศิริ', 'คุณสมพงษ์ รุ่งปลาทอง', 'บริษัท บุญพีรณัฐก่อสร้าง จำกัด', 'คุณกมลชนก จันทิมา'];
+const sellers = ['นอร์ท', 'วาสนา', 'ยี่', 'หนอย'];
+const sales = [];
+for (const [m, src] of [['2026-10', 11], ['2026-11', 12]]) {
+  const last = m === '2026-11' ? 30 : 31;
+  for (let d = 1; d <= last; d++) {
+    for (let k = 0; k < 5; k++) {
+      const who = sellers[(d * 3 + k) % 7 < 3 ? 0 : (d * 3 + k) % 7 < 5 ? 1 : (d + k) % 2 ? 2 : 3];
+      const queue = [3, 5, 6.5, 10, 15, 20.5, 2.5, 4][(d + k * 3) % 8] * (who === 'นอร์ท' ? 1.6 : 1);
+      const price = [1800, 1850, 1900, 1950][(d + k) % 4];
+      sales.push({
+        id: id++, source_id: src, date: `${m}-${String(d).padStart(2, '0')}`, plant: k % 3 === 2 ? 2 : 1, seq: k + 1,
+        site: sites[(d + k) % sites.length].split(' / ')[0], job_type: ['เทพื้น', 'เทคาน', 'เทฟุตติ้ง'][k % 3],
+        customer: customers[(d + k) % customers.length], queue, price, transport: 0, overtime: 0, total: queue * price,
+        pay_type: k % 4 === 1 ? 'เครดิต' : 'เงินสด', pay_status: k % 4 === 1 ? null : (d + k) % 3 ? 'โอนแล้ว' : 'รอโอน', salesperson: who
+      });
+    }
+  }
+}
 const now = new Date().toISOString();
 const db = {
-  employees, trips,
+  employees, trips, sales,
   trucks: drivers.map(([, , p], i) => ({ plate: p, kind: i === 8 ? '6 ล้อ' : '10 ล้อ', number: [1, 2, 6, 7, 8, 9, 10, 11, 12][i] })),
   leaves: [
     { id: 1, employee_id: 9, date: '2026-11-07', kind: 'full', days: 1 },
@@ -40,11 +63,13 @@ const db = {
     { id: 3, employee_id: 2, date: '2026-11-22', kind: 'half', days: 0.5 }
   ],
   sources: [
-    { id: 2, link: 'https://docs.google.com/spreadsheets/d/1dRo5xsxGUJO3L5qvj4F8qX3N7iBUNkKm2Of8qqGRB3U/edit', month: '2026-11', status: 'ok', trip_count: 0, last_synced: now, created_at: now },
-    { id: 1, link: 'https://docs.google.com/spreadsheets/d/ตัวอย่าง-ต.ค./edit', month: '2026-10', status: 'ok', trip_count: 0, last_synced: '2026-10-31T10:00:00Z', created_at: now }
+    { id: 12, kind: 'sales', link: 'https://docs.google.com/spreadsheets/d/17IveDD32e4BigyGuNw8UMnEXctrv2goeSyRLYc1M93k/edit', month: '2026-11', status: 'ok', trip_count: 0, last_synced: now, created_at: now },
+    { id: 2, kind: 'trips', link: 'https://docs.google.com/spreadsheets/d/1dRo5xsxGUJO3L5qvj4F8qX3N7iBUNkKm2Of8qqGRB3U/edit', month: '2026-11', status: 'ok', trip_count: 0, last_synced: now, created_at: now },
+    { id: 11, kind: 'sales', link: 'https://docs.google.com/spreadsheets/d/ตัวอย่าง-ตารางงาน-ต.ค./edit', month: '2026-10', status: 'ok', trip_count: 0, last_synced: '2026-10-31T10:00:00Z', created_at: now },
+    { id: 1, kind: 'trips', link: 'https://docs.google.com/spreadsheets/d/ตัวอย่าง-ต.ค./edit', month: '2026-10', status: 'ok', trip_count: 0, last_synced: '2026-10-31T10:00:00Z', created_at: now }
   ]
 };
-db.sources.forEach((s) => { s.trip_count = trips.filter((t) => t.source_id === s.id).length; });
+db.sources.forEach((s) => { s.trip_count = [...trips, ...sales].filter((t) => t.source_id === s.id).length; });
 let nextId = 1000;
 
 class Q {
