@@ -100,3 +100,8 @@ on conflict (plate) do nothing;
 insert into sources (link, month, status)
 select 'https://docs.google.com/spreadsheets/d/1dRo5xsxGUJO3L5qvj4F8qX3N7iBUNkKm2Of8qqGRB3U/edit', '2026-11', 'pending'
 where not exists (select 1 from sources);
+
+-- สิทธิ์ให้แอปเข้าถึงตาราง (จำเป็นสำหรับโปรเจ็ค Supabase รุ่นใหม่)
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;
