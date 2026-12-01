@@ -10,7 +10,7 @@ const employees = drivers.map(([n, f, p], i) => ({
   daily_wage: 400, social_security: 600, active: true
 }));
 employees.push(
-  { id: 22, seq: 22, full_name: 'นาย ชูเกียรติ คำแก้ว', nickname: 'ออด', aliases: [], department: 'พนักงานโหลด', plant: 2, trip_rate: 10, daily_wage: 400, social_security: 600, active: true },
+  { id: 22, seq: 22, full_name: 'นาย ชูเกียรติ คำแก้ว', nickname: 'ออด', aliases: [], department: 'พนักงานโหลด', plant: 2, trip_rate: 10, monthly_wage: 15000, daily_wage: null, social_security: 600, active: true },
   { id: 23, seq: 23, full_name: 'นาย ฉัตริน แซ่ลิ้ม', nickname: 'ปาล์ม', aliases: [], department: 'พนักงานโกย', plant: 1, trip_rate: 0, daily_wage: 350, social_security: 600, active: true },
   { id: 20, seq: 20, full_name: 'คุณ นอร์ท (ตัวอย่าง)', nickname: 'นอร์ท', aliases: [], department: 'พนักงานขาย', monthly_wage: 15000, daily_wage: null, social_security: 600, commission_threshold: 800, commission_rate: 10, trip_rate: 0, active: true },
   { id: 21, seq: 21, full_name: 'คุณ วาสนา (ตัวอย่าง)', nickname: 'วาสนา', aliases: [], department: 'พนักงานขาย', monthly_wage: null, daily_wage: 400, social_security: 600, commission_threshold: 800, commission_rate: 10, trip_rate: 0, active: true }

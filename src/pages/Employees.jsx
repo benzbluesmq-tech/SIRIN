@@ -67,7 +67,7 @@ export default function Employees({ reload }) {
       mix_max_queue: drv && form.mix ? n(form.mix_max_queue) : null,
       daily_wage: n(form.daily_wage),
       social_security: n(form.social_security) ?? 0,
-      monthly_wage: form.department === 'พนักงานขาย' ? n(form.monthly_wage) : (form.id ? n(form.monthly_wage) : null),
+      monthly_wage: drv ? null : n(form.monthly_wage),
       commission_threshold: n(form.commission_threshold) ?? 800,
       commission_rate: n(form.commission_rate) ?? 10,
       active: form.active
@@ -167,7 +167,7 @@ export default function Employees({ reload }) {
         {isSales ? (
           <div className="filters" style={{ padding: 0 }}>
             <Num label="เงินเดือน (เว้นว่าง = คิดรายวัน)" value={form.monthly_wage} onChange={set('monthly_wage')} suffix="฿/เดือน" />
-            {form.monthly_wage === '' && <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />}
+            {(form.monthly_wage === '' || form.monthly_wage == null) && <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />}
             <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
             <Num label="ค่าคอม: เริ่มนับเมื่อเกิน" value={form.commission_threshold} onChange={set('commission_threshold')} suffix="คิว" />
             <Num label="ค่าคอม: จ่าย" value={form.commission_rate} onChange={set('commission_rate')} suffix="฿/คิว" />
@@ -176,7 +176,8 @@ export default function Employees({ reload }) {
           <div className="filters" style={{ padding: 0 }}>
             {isDriver && <Num label="ค่าเที่ยว" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/เที่ยว" />}
             {isLoader && <Num label="ค่าโหลด" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/คัน" />}
-            <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />
+            {!isDriver && <Num label="เงินเดือน (เว้นว่าง = คิดรายวัน)" value={form.monthly_wage} onChange={set('monthly_wage')} suffix="฿/เดือน" />}
+            {(isDriver || form.monthly_wage === '' || form.monthly_wage == null) && <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />}
             <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
             {isDriver && <Select label="แบบการคิดค่าเที่ยว (ค่าเริ่มต้น)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
               options={[['0', 'ค่าเที่ยวปกติ'], ['1', 'ค่าเที่ยวขั้นต่ำ (ตามคิว)']]} />}

@@ -24,11 +24,16 @@ export default function Leave({ employees, months, month, setMonth, version }) {
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
 
-  const staff = employees;
+  const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
+  const [dept, setDept] = useState('พนักงานขับรถ');
+  const [listDept, setListDept] = useState('');
+  const staff = employees.filter((e) => e.department === dept);
   const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
   useEffect(() => {
-    if (!form.employee_id && staff[0]) setForm((f) => ({ ...f, employee_id: String(staff[0].id) }));
-  }, [staff, form.employee_id]);
+    if (!staff.some((e) => String(e.id) === String(form.employee_id))) {
+      setForm((f) => ({ ...f, employee_id: staff[0] ? String(staff[0].id) : '' }));
+    }
+  }, [dept, employees.length]);
   useEffect(() => {
     if (month) fetchLeaves(month).then(setLeaves);
   }, [month, version, tick]);
@@ -68,8 +73,9 @@ export default function Leave({ employees, months, month, setMonth, version }) {
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #10B981' }}>
         <h2 style={{ margin: 0, fontSize: 18, color: '#047857' }}>{form.id ? 'แก้ไขการลา' : 'บันทึกการลา'}</h2>
         <div className="filters" style={{ padding: 0 }}>
+          <Select label="แผนก" value={dept} onChange={setDept} options={DEPTS.map((d) => [d, d])} />
           <Select label="ชื่อ" value={form.employee_id} onChange={(v) => setForm({ ...form, employee_id: v })}
-            options={staff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace('นาย ', '')}`])} />
+            options={staff.length ? staff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`]) : [['', 'ไม่มีพนักงานในแผนกนี้']]} />
           <label className="field">วันที่
             <input type="date" className="sel" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
           </label>
@@ -89,13 +95,17 @@ export default function Leave({ employees, months, month, setMonth, version }) {
             {form.id && <button type="button" className="btn ghost" onClick={() => setForm({ ...form, id: null })}>ยกเลิก</button>}
           </div>
         </div>
+        {empById[form.employee_id]?.monthly_wage != null && (
+          <div className="msg" style={{ background: '#E0F2FE', color: '#075985' }}>พนักงานเงินเดือน · บันทึกการลาไว้เป็นประวัติ ไม่หักค่าแรง</div>
+        )}
         {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       </section>
-      <section className="card filters" style={{ gridTemplateColumns: 'minmax(200px, 320px)' }}>
+      <section className="card filters">
         <MonthSelect months={[...new Set([today().slice(0, 7), ...months])].sort().reverse()} value={month} onChange={setMonth} />
+        <Select label="แผนก" value={listDept} onChange={setListDept} options={[['', 'ทุกแผนก'], ...DEPTS.map((d) => [d, d])]} />
       </section>
       <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ยังไม่มีการลาในเดือนนี้">
-        {leaves.map((l) => (
+        {leaves.filter((l) => !listDept || empById[l.employee_id]?.department === listDept).map((l) => (
           <tr key={l.id}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
             <td>{empById[l.employee_id]?.nickname || '—'}</td>
@@ -107,7 +117,7 @@ export default function Leave({ employees, months, month, setMonth, version }) {
             </td>
             <td>{l.days}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              <button type="button" className="link" onClick={() => { setForm({ id: l.id, employee_id: String(l.employee_id), date: l.date, kind: l.kind, ...splitNote(l.note) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>แก้ไข</button>
+              <button type="button" className="link" onClick={() => { setDept(empById[l.employee_id]?.department || dept); setForm({ id: l.id, employee_id: String(l.employee_id), date: l.date, kind: l.kind, ...splitNote(l.note) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>แก้ไข</button>
               <button type="button" className="link red" onClick={() => remove(l)}>ลบ</button>
             </td>
           </tr>

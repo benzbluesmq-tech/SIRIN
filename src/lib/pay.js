@@ -6,6 +6,9 @@ export const PERIODS = [
 ];
 export const TAX_RATE = 0.03;
 
+// มีเงินเดือน = ไม่หักค่าแรงเมื่อลา
+export const isSalaried = (emp) => emp?.monthly_wage != null && emp.monthly_wage !== '';
+
 export const daysInMonth = (month) => {
   const [y, m] = month.split('-').map(Number);
   return new Date(y, m, 0).getDate();
@@ -81,10 +84,11 @@ export function calcLoadPay({ month, periodId, emp, sales, leaves }) {
   const leaveDays = leaves.reduce((a, l) => a + Number(l.days), 0);
   const isLast = periodId === 3;
   const workDays = daysInMonth(month) - leaveDays;
-  const wage = isLast ? workDays * Number(emp?.daily_wage ?? 0) : 0;
+  const salaried = isSalaried(emp);
+  const wage = !isLast ? 0 : salaried ? Number(emp.monthly_wage) : workDays * Number(emp?.daily_wage ?? 0);
   const social = isLast ? Number(emp?.social_security ?? 600) : 0;
   return {
-    rows, rate, fee, tax, wage, social, leaveDays, workDays, isLast,
+    rows, rate, fee, tax, wage, social, leaveDays, workDays, isLast, salaried,
     trucks: rows.reduce((a, r) => a + r.trucks, 0),
     net: fee - tax + wage - social
   };
@@ -99,9 +103,11 @@ export function calcDailyPay({ month, periodId, emp, leaves }) {
   const mine = leaves.filter((l) => inPeriod(l.date, period));
   const leaveDays = mine.reduce((a, l) => a + Number(l.days), 0);
   const workDays = days - leaveDays;
-  const wage = workDays * Number(emp?.daily_wage ?? 0);
-  const tax = Math.round(wage * TAX_RATE * 100) / 100;
   const isLast = periodId === 3;
+  // มีเงินเดือน: จ่ายเต็มในงวด 3 ไม่หักวันลา / รายวัน: จ่ายตามวันทำงานในแต่ละงวด
+  const salaried = isSalaried(emp);
+  const wage = salaried ? (isLast ? Number(emp.monthly_wage) : 0) : workDays * Number(emp?.daily_wage ?? 0);
+  const tax = Math.round(wage * TAX_RATE * 100) / 100;
   const social = isLast ? Number(emp?.social_security ?? 600) : 0;
-  return { days, leaveDays, workDays, wage, tax, social, isLast, leaves: mine, net: wage - tax - social };
+  return { days, leaveDays, workDays, wage, tax, social, isLast, salaried, leaves: mine, net: wage - tax - social };
 }

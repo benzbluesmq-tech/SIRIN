@@ -38,3 +38,9 @@ const d3 = calcDailyPay({ month: '2026-11', periodId: 3, emp: e, leaves: [] });
 assert.equal(d3.days, 10); assert.equal(d3.wage, 3500); assert.equal(d3.net, 3500 - 105 - 600);
 assert.equal(calcDailyPay({ month: '2026-12', periodId: 3, emp: e, leaves: [] }).days, 11);
 console.log('loader/shovel OK');
+
+const sal = { monthly_wage: 12000, social_security: 600, trip_rate: 10 };
+assert.equal(calcDailyPay({ month: '2026-11', periodId: 1, emp: sal, leaves: [{ date: '2026-11-02', days: 1 }] }).wage, 0);
+assert.equal(calcDailyPay({ month: '2026-11', periodId: 3, emp: sal, leaves: [{ date: '2026-11-22', days: 1 }] }).wage, 12000);
+assert.equal(calcLoadPay({ month: '2026-11', periodId: 3, emp: sal, sales: [], leaves: [{ days: 3 }] }).wage, 12000);
+console.log('salaried OK');
