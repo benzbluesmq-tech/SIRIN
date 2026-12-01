@@ -1,0 +1,212 @@
+import { useEffect, useState } from 'react';
+import { sb, DEMO } from '../lib/supabase.js';
+import { Banner, Select, Table } from '../ui.jsx';
+
+const DEPTS = ['พนักงานขับรถ', 'พนักงานโหลด', 'พนักงานโกย'];
+const EMPTY = {
+  id: null, full_name: '', nickname: '', aliases: '', department: DEPTS[0], truck_plate: '',
+  trip_rate: 90, mix: false, mix_rate: 40, mix_max_queue: 2, daily_wage: 400, social_security: 600, active: true
+};
+const EMPTY_TRUCK = { plate: '', kind: '10 ล้อ', number: '' };
+
+function Num({ label, value, onChange, suffix }) {
+  return (
+    <label className="field">{label}
+      <div style={{ position: 'relative' }}>
+        <input type="number" inputMode="decimal" className="sel" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+        {suffix && <span style={{ position: 'absolute', right: 14, top: 13, color: '#64748B', fontWeight: 400 }}>{suffix}</span>}
+      </div>
+    </label>
+  );
+}
+
+function Text({ label, value, onChange, placeholder }) {
+  return (
+    <label className="field">{label}
+      <input className="sel" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+export default function Employees({ reload }) {
+  const [emps, setEmps] = useState([]);
+  const [trucks, setTrucks] = useState([]);
+  const [form, setForm] = useState(EMPTY);
+  const [truck, setTruck] = useState(EMPTY_TRUCK);
+  const [msg, setMsg] = useState(null);
+  const [tmsg, setTmsg] = useState(null);
+  const [showOff, setShowOff] = useState('on');
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    sb.from('employees').select('*').order('seq').then(({ data }) => setEmps(data || []));
+    sb.from('trucks').select('*').order('number').then(({ data }) => setTrucks(data || []));
+  }, [tick]);
+
+  const refresh = () => { setTick((t) => t + 1); reload(); };
+  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const save = async () => {
+    setMsg(null);
+    if (!form.full_name.trim() || !form.nickname.trim()) {
+      setMsg({ err: true, text: 'กรอกชื่อ-นามสกุล และชื่อเล่นให้ครบ' });
+      return;
+    }
+    const n = (v) => (v === '' || v == null ? null : Number(v));
+    const row = {
+      full_name: form.full_name.trim(),
+      nickname: form.nickname.trim().replace(/\s/g, ''),
+      aliases: form.aliases.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
+      department: form.department,
+      truck_plate: form.truck_plate || null,
+      trip_rate: n(form.trip_rate) ?? 0,
+      mix_rate: form.mix ? n(form.mix_rate) : null,
+      mix_max_queue: form.mix ? n(form.mix_max_queue) : null,
+      daily_wage: n(form.daily_wage),
+      social_security: n(form.social_security) ?? 0,
+      active: form.active
+    };
+    let res;
+    if (form.id) {
+      res = await sb.from('employees').update(row).eq('id', form.id);
+    } else {
+      row.seq = Math.max(0, ...emps.map((e) => e.seq || 0)) + 1;
+      res = await sb.from('employees').insert(row);
+    }
+    if (res.error) {
+      setMsg({ err: true, text: res.error.code === '23505' ? `ชื่อเล่น "${row.nickname}" มีอยู่แล้ว` : res.error.message });
+      return;
+    }
+    setMsg({ text: form.id ? `แก้ไขข้อมูล ${row.nickname} แล้ว` : `เพิ่ม ${row.nickname} แล้ว` });
+    setForm(EMPTY);
+    refresh();
+  };
+
+  const edit = (e) => {
+    setForm({
+      ...EMPTY, ...e,
+      aliases: (e.aliases || []).join(', '),
+      truck_plate: e.truck_plate || '',
+      mix: e.mix_rate != null,
+      mix_rate: e.mix_rate ?? 40,
+      mix_max_queue: e.mix_max_queue ?? 2
+    });
+    setMsg(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const toggle = async (e) => {
+    await sb.from('employees').update({ active: !e.active }).eq('id', e.id);
+    refresh();
+  };
+
+  const saveTruck = async () => {
+    setTmsg(null);
+    const plate = truck.plate.trim();
+    if (!/^\d{2}-\d{4}$/.test(plate)) {
+      setTmsg({ err: true, text: 'ทะเบียนต้องเป็นรูปแบบ 83-1234' });
+      return;
+    }
+    const { error } = await sb.from('trucks').insert({ plate, kind: truck.kind, number: truck.number === '' ? null : Number(truck.number) });
+    if (error) {
+      setTmsg({ err: true, text: error.code === '23505' ? 'ทะเบียนนี้มีอยู่แล้ว' : error.message });
+      return;
+    }
+    setTmsg({ text: `เพิ่มรถ ${plate} แล้ว` });
+    setTruck(EMPTY_TRUCK);
+    refresh();
+  };
+
+  const removeTruck = async (t) => {
+    if (!DEMO && !window.confirm(`ลบรถ ${t.plate}? (ข้อมูลเที่ยววิ่งเดิมไม่หาย)`)) return;
+    await sb.from('trucks').delete().eq('plate', t.plate);
+    refresh();
+  };
+
+  const list = emps.filter((e) => (showOff === 'all' ? true : showOff === 'on' ? e.active : !e.active));
+  const isDriver = form.department === 'พนักงานขับรถ';
+
+  return (
+    <>
+      <Banner kicker="เพิ่ม แก้ไข และปิดใช้งานพนักงาน / รถ" title="พนักงาน"
+        stats={[['พนักงานทั้งหมด', emps.filter((e) => e.active).length], ['คนขับ', emps.filter((e) => e.active && e.department === 'พนักงานขับรถ').length], ['รถ', trucks.length]]} />
+
+      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #14B8A6' }}>
+        <h2 style={{ margin: 0, fontSize: 18, color: '#0F766E' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
+        <div className="filters" style={{ padding: 0 }}>
+          <Text label="ชื่อ-นามสกุล" value={form.full_name} onChange={set('full_name')} placeholder="นาย สมชาย ใจดี" />
+          <Text label="ชื่อเล่น (ตรงกับช่องคนขับใน Sheet)" value={form.nickname} onChange={set('nickname')} placeholder="ชาย" />
+          <Text label="ชื่อที่สะกดต่างใน Sheet (ไม่บังคับ)" value={form.aliases} onChange={set('aliases')} placeholder="สมชาย, ชาญ" />
+          <Select label="แผนก" value={form.department} onChange={set('department')} options={DEPTS.map((d) => [d, d])} />
+          <Select label="ทะเบียนรถประจำ" value={form.truck_plate} onChange={set('truck_plate')}
+            options={[['', '— ไม่มี —'], ...trucks.map((t) => [t.plate, `${t.plate} · เบอร์ ${t.number ?? '-'} · ${t.kind ?? ''}`])]} />
+          <Select label="สถานะ" value={form.active ? '1' : '0'} onChange={(v) => set('active')(v === '1')}
+            options={[['1', 'ทำงานอยู่'], ['0', 'ปิดใช้งาน (ลาออก)']]} />
+        </div>
+        <div className="filters" style={{ padding: 0 }}>
+          <Num label="ค่าเที่ยว" value={form.trip_rate} onChange={set('trip_rate')} suffix="฿/เที่ยว" />
+          <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />
+          <Num label="ประกันสังคม" value={form.social_security} onChange={set('social_security')} suffix="฿/เดือน" />
+          {isDriver && (
+            <Select label="ค่าเที่ยวพิเศษตามคิว (แบบมิกซ์)" value={form.mix ? '1' : '0'} onChange={(v) => set('mix')(v === '1')}
+              options={[['0', 'ไม่ใช้'], ['1', 'ใช้']]} />
+          )}
+          {isDriver && form.mix && <Num label="คิวไม่เกิน" value={form.mix_max_queue} onChange={set('mix_max_queue')} suffix="คิว" />}
+          {isDriver && form.mix && <Num label="จ่าย" value={form.mix_rate} onChange={set('mix_rate')} suffix="฿/เที่ยว" />}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <button type="button" className="btn" onClick={save}>{form.id ? 'บันทึกการแก้ไข' : '+ เพิ่มพนักงาน'}</button>
+          {form.id && <button type="button" className="btn ghost" onClick={() => { setForm(EMPTY); setMsg(null); }}>ยกเลิก</button>}
+        </div>
+        {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
+      </section>
+
+      <section className="card filters" style={{ gridTemplateColumns: 'minmax(200px, 320px)' }}>
+        <Select label="แสดง" value={showOff} onChange={setShowOff}
+          options={[['on', 'ทำงานอยู่'], ['off', 'ปิดใช้งาน'], ['all', 'ทั้งหมด']]} />
+      </section>
+
+      <Table head={['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'ทะเบียน', 'ค่าเที่ยว', 'ค่าแรง/วัน', 'จัดการ']} empty="ไม่มีพนักงาน">
+        {list.map((e) => (
+          <tr key={e.id} style={e.active ? null : { opacity: 0.55 }}>
+            <td style={{ fontWeight: 600 }}>{e.nickname}</td>
+            <td style={{ minWidth: 180 }}>{e.full_name}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{e.department}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{e.truck_plate || '—'}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>
+              {e.mix_rate != null ? `≤${e.mix_max_queue} คิว ${e.mix_rate} / ${e.trip_rate}` : e.trip_rate}
+            </td>
+            <td>{e.daily_wage ?? '—'}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>
+              <button type="button" className="link" onClick={() => edit(e)}>แก้ไข</button>
+              <button type="button" className={'link' + (e.active ? ' red' : '')} onClick={() => toggle(e)}>
+                {e.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>
+            </td>
+          </tr>
+        ))}
+      </Table>
+
+      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <h2 style={{ margin: 0, fontSize: 18, color: '#0F766E' }}>รถ</h2>
+        <div className="filters" style={{ padding: 0 }}>
+          <Text label="ทะเบียน" value={truck.plate} onChange={(v) => setTruck({ ...truck, plate: v })} placeholder="83-1234" />
+          <Select label="ประเภท" value={truck.kind} onChange={(v) => setTruck({ ...truck, kind: v })} options={[['10 ล้อ', '10 ล้อ'], ['6 ล้อ', '6 ล้อ']]} />
+          <Num label="เบอร์รถ" value={truck.number} onChange={(v) => setTruck({ ...truck, number: v })} />
+          <button type="button" className="btn" onClick={saveTruck}>+ เพิ่มรถ</button>
+        </div>
+        {tmsg && <div className={'msg ' + (tmsg.err ? 'err' : 'ok')}>{tmsg.text}</div>}
+      </section>
+      <Table head={['เบอร์', 'ทะเบียน', 'ประเภท', 'คนขับประจำ', 'จัดการ']} empty="ยังไม่มีรถ">
+        {trucks.map((t) => (
+          <tr key={t.plate}>
+            <td>{t.number ?? '—'}</td>
+            <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{t.plate}</td>
+            <td>{t.kind}</td>
+            <td>{emps.filter((e) => e.active && e.truck_plate === t.plate).map((e) => e.nickname).join(', ') || '—'}</td>
+            <td><button type="button" className="link red" onClick={() => removeTruck(t)}>ลบ</button></td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  );
+}

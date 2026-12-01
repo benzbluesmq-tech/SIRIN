@@ -33,6 +33,7 @@ for (const m of ['2026-10', '2026-11']) {
 const now = new Date().toISOString();
 const db = {
   employees, trips,
+  trucks: drivers.map(([, , p], i) => ({ plate: p, kind: i === 8 ? '6 ล้อ' : '10 ล้อ', number: [1, 2, 6, 7, 8, 9, 10, 11, 12][i] })),
   leaves: [
     { id: 1, employee_id: 9, date: '2026-11-07', kind: 'full', days: 1 },
     { id: 2, employee_id: 4, date: '2026-11-14', kind: 'full', days: 1 },

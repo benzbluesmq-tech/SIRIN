@@ -5,11 +5,13 @@ import Drivers from './pages/Drivers.jsx';
 import Leave from './pages/Leave.jsx';
 import Pay from './pages/Pay.jsx';
 import Database from './pages/Database.jsx';
+import Employees from './pages/Employees.jsx';
 
 const PAGES = [
   { id: 'drivers', label: 'คนขับ', color: '#2563EB', icon: Icons.truck, C: Drivers },
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#059669', icon: Icons.cal, C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#EA580C', icon: Icons.coin, C: Pay },
+  { id: 'emp', label: 'พนักงาน', color: '#0D9488', icon: Icons.people, C: Employees },
   { id: 'db', label: 'ฐานข้อมูล', color: '#7C3AED', icon: Icons.db, C: Database }
 ];
 const TWO_HOURS = 2 * 60 * 60 * 1000;
