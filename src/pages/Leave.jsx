@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { sb, fetchLeaves, dateLabel, monthLabel, DEMO } from '../lib/supabase.js';
-import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
+import { sb, fetchLeavesRange, dateLabel, monthRange, DEMO } from '../lib/supabase.js';
+import { Banner, Select, Table } from '../ui.jsx';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 const REASONS = ['ลากิจ', 'ลาป่วย', 'ปิดแพล้น', 'อื่นๆ'];
@@ -17,7 +17,7 @@ const splitNote = (note) => {
   return r ? { reason: r, detail: n.slice(r.length + 1).trim() } : { reason: n ? 'อื่นๆ' : 'ลากิจ', detail: n };
 };
 
-export default function Leave({ employees, months, month, setMonth, version }) {
+export default function Leave({ employees, version }) {
   const [leaves, setLeaves] = useState([]);
   const [form, setForm] = useState({ id: null, employee_id: '', date: today(), kind: 'full', reason: 'ลากิจ', detail: '' });
   const [msg, setMsg] = useState(null);
@@ -27,6 +27,11 @@ export default function Leave({ employees, months, month, setMonth, version }) {
   const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
   const [dept, setDept] = useState('พนักงานขับรถ');
   const [listDept, setListDept] = useState('');
+  const [listWho, setListWho] = useState('');
+  const [range, setRange] = useState(() => {
+    const [from, to] = monthRange(today().slice(0, 7));
+    return { from, to };
+  });
   const staff = employees.filter((e) => e.department === dept);
   const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
   useEffect(() => {
@@ -35,8 +40,8 @@ export default function Leave({ employees, months, month, setMonth, version }) {
     }
   }, [dept, employees.length]);
   useEffect(() => {
-    if (month) fetchLeaves(month).then(setLeaves);
-  }, [month, version, tick]);
+    if (range.from && range.to && range.from <= range.to) fetchLeavesRange(range.from, range.to).then(setLeaves);
+  }, [range.from, range.to, version, tick]);
 
   const save = async () => {
     setBusy(true); setMsg(null);
@@ -51,8 +56,8 @@ export default function Leave({ employees, months, month, setMonth, version }) {
     }
     setMsg({ text: form.id ? 'แก้ไขแล้ว' : 'บันทึกการลาแล้ว' });
     setForm((f) => ({ ...f, id: null }));
-    const m = form.date.slice(0, 7);
-    if (m !== month) setMonth(m);
+    if (form.date < range.from) setRange((r) => ({ ...r, from: form.date }));
+    if (form.date > range.to) setRange((r) => ({ ...r, to: form.date }));
     setTick((t) => t + 1);
   };
 
@@ -62,14 +67,19 @@ export default function Leave({ employees, months, month, setMonth, version }) {
     setTick((t) => t + 1);
   };
 
-  const full = leaves.filter((l) => l.kind === 'full').length;
-  const half = leaves.filter((l) => l.kind === 'half').length;
-  const total = leaves.reduce((s, l) => s + Number(l.days), 0);
+  const listStaff = employees.filter((e) => !listDept || e.department === listDept);
+  const shown = leaves
+    .filter((l) => !listDept || empById[l.employee_id]?.department === listDept)
+    .filter((l) => !listWho || String(l.employee_id) === listWho);
+  const full = shown.filter((l) => l.kind === 'full').length;
+  const half = shown.filter((l) => l.kind === 'half').length;
+  const total = shown.reduce((s, l) => s + Number(l.days), 0);
+  const rangeLabel = `${dateLabel(range.from)} – ${dateLabel(range.to)}`;
 
   return (
     <>
-      <Banner kicker={`บันทึกวันลาเต็มวัน / ครึ่งวัน · ${monthLabel(month)}`} title="วันทำงาน / ลา"
-        stats={[['ลาเดือนนี้ (วัน)', total], ['ลาเต็มวัน', full], ['ลาครึ่งวัน', half]]} />
+      <Banner kicker={`บันทึกวันลาเต็มวัน / ครึ่งวัน · ${rangeLabel}`} title="วันทำงาน / ลา"
+        stats={[['ลาในช่วงนี้ (วัน)', total], ['ลาเต็มวัน', full], ['ลาครึ่งวัน', half]]} />
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #10B981' }}>
         <h2 style={{ margin: 0, fontSize: 18, color: '#047857' }}>{form.id ? 'แก้ไขการลา' : 'บันทึกการลา'}</h2>
         <div className="filters" style={{ padding: 0 }}>
@@ -101,11 +111,18 @@ export default function Leave({ employees, months, month, setMonth, version }) {
         {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       </section>
       <section className="card filters">
-        <MonthSelect months={[...new Set([today().slice(0, 7), ...months])].sort().reverse()} value={month} onChange={setMonth} />
-        <Select label="แผนก" value={listDept} onChange={setListDept} options={[['', 'ทุกแผนก'], ...DEPTS.map((d) => [d, d])]} />
+        <label className="field">ตั้งแต่วันที่
+          <input type="date" className="sel" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} />
+        </label>
+        <label className="field">ถึงวันที่
+          <input type="date" className="sel" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
+        </label>
+        <Select label="แผนก" value={listDept} onChange={(v) => { setListDept(v); setListWho(''); }} options={[['', 'ทุกแผนก'], ...DEPTS.map((d) => [d, d])]} />
+        <Select label="พนักงาน" value={listWho} onChange={setListWho}
+          options={[['', 'ทุกคน'], ...listStaff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`])]} />
       </section>
-      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ยังไม่มีการลาในเดือนนี้">
-        {leaves.filter((l) => !listDept || empById[l.employee_id]?.department === listDept).map((l) => (
+      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้">
+        {shown.map((l) => (
           <tr key={l.id}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
             <td>{empById[l.employee_id]?.nickname || '—'}</td>

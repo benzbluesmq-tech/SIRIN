@@ -59,6 +59,12 @@ export async function fetchSales(month) {
   return out;
 }
 
+export async function fetchLeavesRange(from, to) {
+  const { data, error } = await sb.from('leaves').select('*').gte('date', from).lte('date', to).order('date');
+  if (error) throw error;
+  return data;
+}
+
 export async function fetchLeaves(month) {
   const [from, to] = monthRange(month);
   const { data, error } = await sb.from('leaves').select('*').gte('date', from).lte('date', to).order('date');
