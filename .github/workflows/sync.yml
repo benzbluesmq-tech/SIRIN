@@ -1,0 +1,14 @@
+# ดึงข้อมูล Google Sheet ทุก 2 ชั่วโมง (ฟรี ผ่าน GitHub Actions)
+# ตั้งค่า: GitHub repo > Settings > Secrets > Actions
+#   SITE_URL    = https://ชื่อแอป.vercel.app
+#   CRON_SECRET = ค่าเดียวกับใน Vercel
+name: sync-sheet
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron"

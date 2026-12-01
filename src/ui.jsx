@@ -1,0 +1,54 @@
+import { monthLabel } from './lib/supabase.js';
+
+export function Banner({ kicker, title, stats }) {
+  return (
+    <header className="banner">
+      <div>
+        <span className="k">{kicker}</span>
+        <h1>{title}</h1>
+      </div>
+      <div className="stats">
+        {stats.map(([label, value]) => (
+          <div className="stat" key={label}><span>{label}</span><b>{value}</b></div>
+        ))}
+      </div>
+    </header>
+  );
+}
+
+export function Select({ label, value, onChange, options }) {
+  return (
+    <label className="field">{label}
+      <select className="sel" value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function MonthSelect({ months, value, onChange }) {
+  const opts = months.length ? months.map((m) => [m, monthLabel(m)]) : [['', 'ยังไม่มีข้อมูล']];
+  return <Select label="เดือน" value={value} onChange={onChange} options={opts} />;
+}
+
+export function Table({ head, children, empty, colSpan }) {
+  const rows = Array.isArray(children) ? children.filter(Boolean) : children;
+  const isEmpty = Array.isArray(rows) && rows.length === 0;
+  return (
+    <section className="card tbl-wrap">
+      <table>
+        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>
+          {isEmpty ? <tr><td className="empty" colSpan={colSpan || head.length}>{empty || 'ไม่มีข้อมูล'}</td></tr> : rows}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+export const Icons = {
+  truck: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h11v9H3z" /><path d="M14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></svg>,
+  cal: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
+  coin: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" /></svg>,
+  db: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="1" /><circle cx="8" cy="12" r="1" /><circle cx="8" cy="18" r="1" /></svg>
+};
