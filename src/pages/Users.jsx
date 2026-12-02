@@ -44,12 +44,12 @@ export default function Users({ me }) {
         <div className="filters" style={{ padding: 0 }}>
           <label className="field">ไอดีผู้ใช้<input className="sel" autoCapitalize="none" value={form.login_id} onChange={set('login_id')} placeholder="Admin0003" /></label>
           <Select label="ระดับ" value={form.role} onChange={set('role')} options={[['admin', 'แอดมิน'], ['master', 'มาสเตอร์']]} />
-          {form.role === 'master' && <label className="field">อีเมล (รับรหัส 6 หลักตอนล็อกอิน)<input className="sel" type="email" value={form.email} onChange={set('email')} placeholder="name@gmail.com" /></label>}
+          {form.role === 'master' && <label className="field">อีเมล (รับลิงก์เข้าสู่ระบบ)<input className="sel" type="email" value={form.email} onChange={set('email')} placeholder="name@gmail.com" /></label>}
         </div>
         <small style={{ color: '#71717A' }}>
           {form.role === 'admin'
             ? 'ระบบออกรหัสผ่านให้อัตโนมัติ คุณนำไอดีกับรหัสไปแจกเอง · แอดมินไม่ต้องใช้อีเมล และเปลี่ยนรหัสเองไม่ได้'
-            : 'มาสเตอร์ใหม่ต้องตั้งรหัสเองตอนเข้าครั้งแรก และทุกครั้งที่ล็อกอินต้องใส่รหัส 6 หลักที่ส่งเข้าอีเมล'}
+            : 'มาสเตอร์ใหม่ต้องตั้งรหัสเองตอนเข้าครั้งแรก และทุกครั้งที่ล็อกอินต้องกดลิงก์ที่ส่งเข้าอีเมล'}
         </small>
         <div><button type="button" className="btn" onClick={() => act(async () => { const r = await auth.addUser(form); setForm(EMPTY); return r; })}>+ ออกไอดีและรหัส</button></div>
       </section>

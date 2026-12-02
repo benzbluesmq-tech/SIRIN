@@ -4,8 +4,8 @@ import { DEMO } from '../lib/supabase.js';
 
 const box = { width: '100%', maxWidth: 400, background: '#fff', borderRadius: 22, padding: 28, display: 'flex', flexDirection: 'column', gap: 16, boxShadow: '0 20px 60px #0006' };
 
-export default function Login({ onDone }) {
-  const [step, setStep] = useState('id'); // id -> (มาสเตอร์) otp -> change
+export default function Login({ onDone, start = 'id' }) {
+  const [step, setStep] = useState(start); // id -> (มาสเตอร์) otp = รอกดลิงก์ในอีเมล -> change
   const [f, setF] = useState({ id: '', pw: '', pw1: '', pw2: '', otp: '' });
   const [email, setEmail] = useState('');
   const [err, setErr] = useState(null);
@@ -16,7 +16,7 @@ export default function Login({ onDone }) {
     setBusy(true); setErr(null);
     try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
-  const [master, setMaster] = useState(false);
+  const [master, setMaster] = useState(start !== 'id');
   const next = (r) => {
     if (r.step === 'done') return onDone(r.user);
     if (r.email) { setEmail(r.email); setMaster(true); }
@@ -30,7 +30,7 @@ export default function Login({ onDone }) {
       if (f.pw1 !== f.pw2) throw new Error('รหัสผ่านใหม่ 2 ช่องไม่ตรงกัน');
       next(await auth.setFirstPassword(f.pw1));
     });
-    if (step === 'otp') run(async () => next(await auth.verifyOtp(f.otp)));
+    if (step === 'otp' && DEMO) run(async () => next(await auth.demoOpenEmailLink()));
   };
 
   return (
@@ -57,20 +57,19 @@ export default function Login({ onDone }) {
         </>}
 
         {step === 'otp' && <>
-          <h1 style={{ margin: 0, fontSize: 22 }}>ยืนยันตัวตน</h1>
-          <p style={{ margin: 0, fontSize: 14, color: '#52525B' }}>ส่งรหัส 6 หลักไปที่ <b>{email}</b> แล้ว รหัสใช้ได้ครั้งเดียว ภายใน 10 นาที</p>
-          <label className="field">รหัสจากอีเมล
-            <input className="sel" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={f.otp} onChange={set('otp')} autoFocus
-              style={{ fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
-          </label>
-          {DEMO && <div className="msg" style={{ background: '#FEF3C7', color: '#92400E' }}>พรีวิว: ไม่ได้ส่งอีเมลจริง ใช้รหัส 123456</div>}
+          <h1 style={{ margin: 0, fontSize: 22 }}>เช็กอีเมล</h1>
+          <p style={{ margin: 0, fontSize: 15, color: '#3F3F46', lineHeight: 1.6 }}>
+            ส่งลิงก์เข้าสู่ระบบไปที่ <b>{email}</b> แล้ว<br />เปิดอีเมลแล้วกดลิงก์ <b>"Sign in"</b> เว็บจะเข้าระบบให้เอง
+          </p>
+          <small style={{ color: '#71717A' }}>ลิงก์ใช้ได้ครั้งเดียว · ไม่เห็นอีเมล ให้ดูในโฟลเดอร์สแปม · ปิดหน้านี้ได้เลย</small>
+          {DEMO && <div className="msg" style={{ background: '#FEF3C7', color: '#92400E' }}>พรีวิว: ไม่ได้ส่งอีเมลจริง กดปุ่มด้านล่างแทนการกดลิงก์</div>}
         </>}
 
         {err && <div className="msg err" role="alert">{err}</div>}
-        <button type="submit" className="btn" disabled={busy}>
-          {busy ? 'กำลังตรวจสอบ…' : step === 'id' ? 'เข้าสู่ระบบ' : step === 'change' ? 'บันทึกรหัสใหม่และเข้าใช้' : 'ยืนยัน'}
-        </button>
-        {step !== 'id' && <button type="button" className="link" onClick={() => { auth.signOut(); setStep('id'); setMaster(false); setErr(null); }}>กลับไปหน้าแรก</button>}
+        {(step !== 'otp' || DEMO) && <button type="submit" className="btn" disabled={busy}>
+          {busy ? 'กำลังตรวจสอบ…' : step === 'id' ? 'เข้าสู่ระบบ' : step === 'change' ? 'บันทึกรหัสใหม่และเข้าใช้' : 'จำลองการกดลิงก์ในอีเมล'}
+        </button>}
+        {step !== 'id' && <button type="button" className="link" onClick={() => { auth.signOut(); if (start !== 'id') onDone(null); setStep('id'); setMaster(false); setErr(null); }}>กลับไปหน้าแรก</button>}
         {DEMO && step === 'id' && (
           <small style={{ color: '#71717A' }}>บัญชีตัวอย่าง: <b>Master0001</b> / 123456 (มาสเตอร์ เข้าครั้งแรก) · <b>Admin0001</b> / Kx7mPq2R (แอดมิน)</small>
         )}
@@ -80,7 +79,7 @@ export default function Login({ onDone }) {
 }
 
 function Steps({ step }) {
-  const list = [['id', 'ไอดี'], ['otp', 'รหัสอีเมล'], ['change', 'รหัสใหม่']];
+  const list = [['id', 'ไอดี'], ['otp', 'ลิงก์ในอีเมล'], ['change', 'รหัสใหม่']];
   const at = list.findIndex(([k]) => k === step);
   return (
     <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', gap: 6 }} aria-label="ขั้นตอน">

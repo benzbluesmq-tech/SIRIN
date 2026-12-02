@@ -1,5 +1,5 @@
 // ระบบล็อกอิน
-//  มาสเตอร์: ไอดี + รหัสผ่าน -> รหัส 6 หลักจากอีเมล -> (เข้าครั้งแรก) ตั้งรหัสใหม่
+//  มาสเตอร์: ไอดี + รหัสผ่าน -> กดลิงก์ในอีเมล -> (เข้าครั้งแรก) ตั้งรหัสใหม่
 //  แอดมิน  : ไอดี + รหัสที่มาสเตอร์ออกให้ (ไม่ใช้อีเมล · เปลี่ยนรหัสเองไม่ได้)
 // พรีวิว (VITE_DEMO=1) ใช้บัญชีจำลองในหน่วยความจำ
 import { DEMO, sb, authFetch } from './supabase.js';
@@ -22,6 +22,8 @@ export const can = (user, key) => !!user && (user.role === 'master' || !!user.pe
 export const maskEmail = (e) => String(e || '').replace(/^(.{2}).*(@.*)$/, '$1•••$2');
 
 const LOGIN_AT = 'sirin_login_at';
+// กลับมาจากลิงก์ในอีเมล (#access_token=...) — จับไว้ก่อน supabase ล้าง URL
+const FROM_EMAIL_LINK = typeof location !== 'undefined' && /access_token=/.test(location.hash);
 const markLogin = () => { try { localStorage.setItem(LOGIN_AT, new Date().toISOString()); } catch { /* ไม่เป็นไร */ } };
 const loginAt = () => { try { return localStorage.getItem(LOGIN_AT); } catch { return null; } };
 
@@ -63,10 +65,12 @@ export const auth = {
   // ผู้ใช้ที่ล็อกอินอยู่ (หรือ null)
   current: async () => {
     if (DEMO) return pub(demo.me);
+    await sb.auth.getSession(); // รอให้อ่านเซสชันจากลิงก์อีเมล (ถ้ามี)
     const p = await myProfile();
     if (!p) return null;
-    if (p.must_change) { await sb.auth.signOut(); return null; } // ยังตั้งรหัสใหม่ไม่เสร็จ ให้เริ่มใหม่
-    return p;
+    if (FROM_EMAIL_LINK) markLogin();
+    return p; // must_change = true -> หน้าเว็บพาไปตั้งรหัสใหม่
+
   },
 
   // ขั้นที่ 1 -> { step: 'done', user } (แอดมิน) | { step: 'otp', email } (มาสเตอร์)
@@ -90,21 +94,12 @@ export const auth = {
     return { step: 'done', user: await myProfile() };
   },
 
-  // ขั้นที่ 2 (มาสเตอร์): รหัส 6 หลักจากอีเมล -> { step: 'change' } | { step: 'done', user }
-  verifyOtp: async (code) => {
-    const token = String(code).trim();
-    if (DEMO) {
-      await wait();
-      if (token !== '123456') throw new Error('รหัสไม่ถูกต้อง หรือหมดอายุแล้ว');
-      if (demo.pending.must_change) return { step: 'change' };
-      demo.me = demo.pending; demo.me.online = true; demo.me.last_seen = new Date().toISOString();
-      return { step: 'done', user: pub(demo.me) };
-    }
-    const { error } = await sb.auth.verifyOtp({ email: demo.pending?.email, token, type: 'email' });
-    if (error) throw new Error('รหัสไม่ถูกต้อง หรือหมดอายุแล้ว');
-    markLogin();
-    const p = await myProfile();
-    return p?.must_change ? { step: 'change' } : { step: 'done', user: p };
+  // พรีวิวเท่านั้น: จำลองการกดลิงก์ในอีเมล (เว็บจริงเปิดลิงก์แล้วเข้าเว็บเอง)
+  demoOpenEmailLink: async () => {
+    await wait();
+    if (demo.pending.must_change) return { step: 'change' };
+    demo.me = demo.pending; demo.me.online = true; demo.me.last_seen = new Date().toISOString();
+    return { step: 'done', user: pub(demo.me) };
   },
 
   // ขั้นที่ 3 (มาสเตอร์ เข้าครั้งแรก): ตั้งรหัสผ่านใหม่
@@ -163,7 +158,7 @@ export const auth = {
     await wait();
     if (!/^[A-Za-z0-9_.-]{3,30}$/.test(login_id || '')) throw new Error('ไอดีใช้ได้เฉพาะอังกฤษ/ตัวเลข 3–30 ตัว');
     if (demo.users.some((u) => u.login_id.toLowerCase() === login_id.toLowerCase())) throw new Error(`ไอดี ${login_id} มีอยู่แล้ว`);
-    if (role === 'master' && !/^\S+@\S+\.\S+$/.test(email || '')) throw new Error('มาสเตอร์ต้องมีอีเมลสำหรับรับรหัส 6 หลัก');
+    if (role === 'master' && !/^\S+@\S+\.\S+$/.test(email || '')) throw new Error('มาสเตอร์ต้องมีอีเมลสำหรับรับลิงก์เข้าสู่ระบบ');
     const password = demoGen();
     demo.users.push({ id: demo.nextId++, login_id, email: role === 'master' ? email : null, role, password, must_change: role === 'master', perms: role === 'admin' ? { ...DEFAULT_ADMIN_PERMS } : {}, last_seen: null, online: false });
     return { login_id, password };

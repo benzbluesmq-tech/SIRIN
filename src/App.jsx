@@ -37,6 +37,7 @@ export default function App() {
   if (!ready) return <div style={{ minHeight: '100vh', background: '#0C0A09' }} />;
   if (!configured) return <Shell me={null} setMe={setMe} />;
   if (!me) return <Login onDone={setMe} />;
+  if (me.must_change) return <Login start="change" onDone={setMe} />;
   return <Shell me={me} setMe={setMe} />;
 }
 

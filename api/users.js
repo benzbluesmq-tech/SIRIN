@@ -32,7 +32,7 @@ export default async function handler(req, res) {
         const { data: all } = await sb.from('profiles').select('login_id');
         if (all.some((p) => p.login_id.toLowerCase() === login_id.toLowerCase())) return res.status(400).json({ error: `ไอดี ${login_id} มีอยู่แล้ว` });
         const role = b.role === 'master' ? 'master' : 'admin';
-        if (role === 'master' && !/^\S+@\S+\.\S+$/.test(b.email || '')) return res.status(400).json({ error: 'มาสเตอร์ต้องมีอีเมลสำหรับรับรหัส 6 หลัก' });
+        if (role === 'master' && !/^\S+@\S+\.\S+$/.test(b.email || '')) return res.status(400).json({ error: 'มาสเตอร์ต้องมีอีเมลสำหรับรับลิงก์เข้าสู่ระบบ' });
         const password = genPassword();
         const email = role === 'master' ? b.email.trim() : adminEmail(login_id);
         const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });

@@ -12,7 +12,7 @@ export function admin() {
 
 // client แบบผู้ใช้ทั่วไป (anon) — ใช้ตรวจรหัสผ่าน / ส่งรหัสทางอีเมล
 export function anon() {
-  return createClient(URL_(), process.env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(URL_(), process.env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, flowType: 'implicit' } });
 }
 
 export const adminEmail = (loginId) => `${String(loginId).toLowerCase()}@admin.sirin.local`;
