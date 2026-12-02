@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { demoDb, demoSync } from './demo.js';
+import { demoDb, demoSync, demoStatus } from './demo.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -27,6 +27,31 @@ export const monthRange = (m) => {
   return [`${m}-01`, `${m}-${String(last).padStart(2, '0')}`];
 };
 
+// พนักงาน + ข้อมูลค่าจ้าง (ตาราง employee_pay เห็นเฉพาะคนมีสิทธิ์ · ไม่มีสิทธิ์ = ไม่มีตัวเลขค่าจ้าง)
+export const EMP_COLS = 'id, seq, full_name, nickname, aliases, department, truck_plate, plant, active';
+export const PAY_COLS = ['trip_rate', 'mix_rate', 'mix_max_queue', 'daily_wage', 'monthly_wage', 'social_security', 'commission_threshold', 'commission_rate'];
+export async function fetchEmployees({ activeOnly = false } = {}) {
+  let q = sb.from('employees').select(DEMO ? '*' : EMP_COLS).order('seq');
+  if (activeOnly) q = q.eq('active', true);
+  const { data, error } = await q;
+  if (error) throw error;
+  if (DEMO) return data;
+  const { data: pay } = await sb.from('employee_pay').select('*');
+  const by = Object.fromEntries((pay || []).map((p) => [p.employee_id, p]));
+  return data.map((e) => ({ ...e, ...(by[e.id] || {}), id: e.id }));
+}
+// บันทึกพนักงาน: ข้อมูลทั่วไป -> employees, ค่าจ้าง -> employee_pay (ถ้ามีสิทธิ์)
+export async function saveEmployee(id, row, withPay) {
+  const base = Object.fromEntries(Object.entries(row).filter(([k]) => !PAY_COLS.includes(k)));
+  const pay = Object.fromEntries(Object.entries(row).filter(([k]) => PAY_COLS.includes(k)));
+  if (DEMO) return id ? sb.from('employees').update(withPay ? row : base).eq('id', id) : sb.from('employees').insert(row);
+  let res = id ? await sb.from('employees').update(base).eq('id', id).select('id').single()
+    : await sb.from('employees').insert(base).select('id').single();
+  if (res.error || !withPay) return res;
+  const r2 = await sb.from('employee_pay').upsert({ employee_id: res.data.id, ...pay });
+  return r2.error ? r2 : res;
+}
+
 // จับคู่ชื่อคนขับในชีต กับพนักงาน
 export function matchEmployee(name, employees) {
   const n = String(name || '').replace(/\s/g, '').replace(/^คุณ/, '');
@@ -48,6 +73,10 @@ export async function fetchTrips(month) {
 
 export async function fetchSales(month) {
   const [from, to] = monthRange(month);
+  return fetchSalesRange(from, to);
+}
+
+export async function fetchSalesRange(from, to) {
   const out = [];
   for (let i = 0; ; i += 1000) {
     const { data, error } = await sb.from('sales').select('*').gte('date', from).lte('date', to)
@@ -72,9 +101,16 @@ export async function fetchLeaves(month) {
   return data;
 }
 
+// fetch ไปที่ /api/* พร้อม token ของผู้ใช้ที่ล็อกอินอยู่
+export async function authFetch(url, opts = {}) {
+  const { data } = DEMO ? { data: {} } : await sb.auth.getSession();
+  const headers = { ...(opts.headers || {}), authorization: `Bearer ${data.session?.access_token || ''}` };
+  return fetch(url, { ...opts, headers });
+}
+
 export async function runSync(body) {
   if (DEMO) return demoSync(body);
-  const res = await fetch('/api/sync', {
+  const res = await authFetch('/api/sync', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body || {})
@@ -82,4 +118,30 @@ export async function runSync(body) {
   const json = await res.json().catch(() => ({ error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' }));
   if (!res.ok) throw new Error(json.error || json.message || 'ดึงข้อมูลไม่สำเร็จ');
   return json;
+}
+
+// สถานะระบบ (GET /api/status)
+export async function fetchStatus() {
+  if (DEMO) return demoStatus();
+  const t = Date.now();
+  try {
+    const res = await authFetch('/api/status', { cache: 'no-store' });
+    const json = await res.json();
+    return { ...json, roundtrip: Date.now() - t };
+  } catch {
+    return { overall: 'down', offline: true, checked_at: new Date().toISOString(), roundtrip: Date.now() - t,
+      web: { state: 'down', message: 'ติดต่อเซิร์ฟเวอร์ไม่ได้ — เช็กอินเทอร์เน็ต' }, database: { state: 'down' }, sources: [], version: {} };
+  }
+}
+
+// เป้ายอดขายประจำปี (ตาราง targets: year, queue, amount) — มาสเตอร์ตั้งได้คนเดียว
+export async function fetchTarget(year) {
+  const { data } = await sb.from('targets').select('*').eq('year', year);
+  return data?.[0] || null;
+}
+export async function saveTarget(year, queue, amount) {
+  const row = { year, queue: Number(queue) || 0, amount: Number(amount) || 0 };
+  const cur = await fetchTarget(year);
+  const { error } = cur ? await sb.from('targets').update(row).eq('year', year) : await sb.from('targets').insert(row);
+  if (error) throw new Error(error.message);
 }

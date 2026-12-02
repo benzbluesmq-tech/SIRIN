@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchLeaves, fetchSales, matchEmployee, dateLabel, monthLabel, baht, DEMO } from '../lib/supabase.js';
+import { fetchLeaves, fetchSales, matchEmployee, dateLabel, monthLabel, baht, DEMO, authFetch } from '../lib/supabase.js';
 import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
 import { useTrips, driverList } from './Drivers.jsx';
@@ -62,10 +62,10 @@ function DriverPay({ employees, months, month, setMonth, version, deptSelect }) 
       </section>
       {r && (
         <div className="cards">
-          <MoneyCard label="ค่าเที่ยว" value={baht(r.fee)} hint={rateHint} bg="#DBEAFE" fg="#1D4ED8" />
+          <MoneyCard label="ค่าเที่ยว" value={baht(r.fee)} hint={rateHint} bg="#F4F4F5" fg="#27272A" />
           <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าเที่ยว" bg="#FEE2E2" fg="#B91C1C" />
           {r.isLast && <MoneyCard label="ค่าจ้าง" value={baht(r.wage)} hint={`${r.workDays} วัน × ${emp.daily_wage} (ลา ${r.leaveDays} วัน)`} bg="#D1FAE5" fg="#047857" />}
-          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FCE7F3" fg="#BE185D" />}
+          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FFEDD5" fg="#C2410C" />}
           <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
         </div>
       )}
@@ -122,10 +122,10 @@ function LoaderPay({ employees, months, month, setMonth, version, deptSelect }) 
       </section>
       {r && (
         <div className="cards">
-          <MoneyCard label="ค่าโหลด" value={baht(r.fee)} hint={`${r.trucks} คัน × ${r.rate} ฿`} bg="#DBEAFE" fg="#1D4ED8" />
+          <MoneyCard label="ค่าโหลด" value={baht(r.fee)} hint={`${r.trucks} คัน × ${r.rate} ฿`} bg="#F4F4F5" fg="#27272A" />
           <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าโหลด" bg="#FEE2E2" fg="#B91C1C" />
           {r.isLast && <MoneyCard label={r.salaried ? 'เงินเดือน' : 'ค่าจ้าง'} value={baht(r.wage)} hint={r.salaried ? `เงินเดือน · ลา ${r.leaveDays} วัน ไม่หัก` : `${r.workDays} วัน × ${emp.daily_wage ?? 0} (ลา ${r.leaveDays} วัน)`} bg="#D1FAE5" fg="#047857" />}
-          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FCE7F3" fg="#BE185D" />}
+          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FFEDD5" fg="#C2410C" />}
           <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
         </div>
       )}
@@ -169,7 +169,7 @@ function ShovelPay({ employees, months, month, setMonth, version, deptSelect }) 
           <MoneyCard label={r.salaried ? 'เงินเดือน' : 'ค่าแรง'} value={baht(r.wage)}
             hint={r.salaried ? (r.isLast ? `จ่ายเต็มในงวด 3 · ลา ${r.leaveDays} วัน ไม่หัก` : 'พนักงานเงินเดือน จ่ายในงวด 3') : `${r.workDays} วัน × ${emp.daily_wage ?? 0} (ลา ${r.leaveDays} วัน จาก ${r.days} วัน)`} bg="#D1FAE5" fg="#047857" />
           <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าแรง" bg="#FEE2E2" fg="#B91C1C" />
-          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FCE7F3" fg="#BE185D" />}
+          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#FFEDD5" fg="#C2410C" />}
           <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
         </div>
       )}
@@ -195,7 +195,7 @@ function ExportBar({ month }) {
     setBusy(true); setMsg(null);
     try {
       if (DEMO) throw new Error('โหมดพรีวิว: ส่งออกไฟล์ได้หลังขึ้นเว็บจริง');
-      const res = await fetch(`/api/export?month=${month}&period=${period}`);
+      const res = await authFetch(`/api/export?month=${month}&period=${period}`);
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'ส่งออกไม่สำเร็จ');
       const blob = await res.blob();
       const a = document.createElement('a');
@@ -211,14 +211,14 @@ function ExportBar({ month }) {
     }
   };
   return (
-    <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #0F766E' }}>
+    <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #27272A' }}>
       <div className="filters" style={{ padding: 0 }}>
         <div className="field" style={{ justifyContent: 'center' }}>
-          <b style={{ fontSize: 16, color: '#0F766E' }}>ส่งออกแบบฟอร์มค่าจ้าง (.xlsx)</b>
+          <b style={{ fontSize: 16, color: '#27272A' }}>ส่งออกแบบฟอร์มค่าจ้าง (.xlsx)</b>
           <span style={{ fontWeight: 400 }}>พนักงานขับ + พนักงานทั่วไป (โหลด / โกย) · {monthLabel(month)}</span>
         </div>
         <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
-        <button type="button" className="btn" style={{ background: '#0F766E' }} disabled={busy || !month} onClick={run}>
+        <button type="button" className="btn" style={{ background: '#27272A' }} disabled={busy || !month} onClick={run}>
           {busy ? 'กำลังสร้างไฟล์…' : 'ส่งออก .xlsx'}
         </button>
       </div>

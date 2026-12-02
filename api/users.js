@@ -1,0 +1,76 @@
+// /api/users — จัดการผู้ใช้ (มาสเตอร์เท่านั้น)
+// GET               -> รายชื่อผู้ใช้
+// POST { action }   -> create | reset | perms | logout | delete
+import { admin, requireUser, adminEmail, body, genPassword } from './_lib/auth.js';
+
+const DEFAULT_ADMIN_PERMS = { dash: true, sales: true, drivers: true, leave: true, pay: false, emp: true, db: true, status: true, emp_wage: false, sales_pay: false };
+const ONLINE_MS = 3 * 60 * 1000;
+
+export default async function handler(req, res) {
+  try {
+    const me = await requireUser(req, res, 'master');
+    if (!me) return;
+    const sb = admin();
+
+    if (req.method === 'GET') {
+      const { data, error } = await sb.from('profiles').select('*').order('created_at');
+      if (error) throw new Error(error.message);
+      return res.json(data.map((p) => ({ ...p, online: !!p.last_seen && Date.now() - new Date(p.last_seen) < ONLINE_MS })));
+    }
+
+    const b = body(req);
+    const target = b.id ? (await sb.from('profiles').select('*').eq('id', b.id).single()).data : null;
+    if (b.id && !target) return res.status(404).json({ error: 'ไม่พบผู้ใช้' });
+    if (target && target.id === me.profile.id && ['reset', 'logout', 'delete'].includes(b.action)) {
+      return res.status(400).json({ error: 'ทำกับบัญชีตัวเองไม่ได้' });
+    }
+
+    switch (b.action) {
+      case 'create': {
+        const login_id = String(b.login_id || '').trim();
+        if (!/^[A-Za-z0-9_.-]{3,30}$/.test(login_id)) return res.status(400).json({ error: 'ไอดีใช้ได้เฉพาะอังกฤษ/ตัวเลข 3–30 ตัว' });
+        const { data: all } = await sb.from('profiles').select('login_id');
+        if (all.some((p) => p.login_id.toLowerCase() === login_id.toLowerCase())) return res.status(400).json({ error: `ไอดี ${login_id} มีอยู่แล้ว` });
+        const role = b.role === 'master' ? 'master' : 'admin';
+        if (role === 'master' && !/^\S+@\S+\.\S+$/.test(b.email || '')) return res.status(400).json({ error: 'มาสเตอร์ต้องมีอีเมลสำหรับรับรหัส 6 หลัก' });
+        const password = genPassword();
+        const email = role === 'master' ? b.email.trim() : adminEmail(login_id);
+        const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
+        if (error) throw new Error(error.message);
+        const { error: e2 } = await sb.from('profiles').insert({
+          id: data.user.id, login_id, role, email: role === 'master' ? email : null,
+          perms: role === 'admin' ? DEFAULT_ADMIN_PERMS : {}, must_change: role === 'master'
+        });
+        if (e2) { await sb.auth.admin.deleteUser(data.user.id); throw new Error(e2.message); }
+        return res.json({ login_id, password });
+      }
+      case 'reset': {
+        const password = genPassword();
+        const { error } = await sb.auth.admin.updateUserById(target.id, { password });
+        if (error) throw new Error(error.message);
+        await sb.from('profiles').update({ force_logout_at: new Date().toISOString(), must_change: target.role === 'master' }).eq('id', target.id);
+        return res.json({ login_id: target.login_id, password });
+      }
+      case 'perms': {
+        if (target.role !== 'admin') return res.status(400).json({ error: 'ปรับสิทธิ์ได้เฉพาะแอดมิน' });
+        const perms = Object.fromEntries(Object.keys(DEFAULT_ADMIN_PERMS).map((k) => [k, !!b.perms?.[k]]));
+        const { error } = await sb.from('profiles').update({ perms }).eq('id', target.id);
+        if (error) throw new Error(error.message);
+        return res.json({ ok: true });
+      }
+      case 'logout': {
+        await sb.from('profiles').update({ force_logout_at: new Date().toISOString(), last_seen: null }).eq('id', target.id);
+        return res.json({ ok: true });
+      }
+      case 'delete': {
+        const { error } = await sb.auth.admin.deleteUser(target.id);
+        if (error) throw new Error(error.message);
+        return res.json({ ok: true });
+      }
+      default:
+        return res.status(400).json({ error: 'action ไม่ถูกต้อง' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: String(e.message || e) });
+  }
+}

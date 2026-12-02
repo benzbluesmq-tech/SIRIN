@@ -3,10 +3,12 @@
 // POST /api/sync  {}            -> ดึงไฟล์เดือนล่าสุดทุกชนิด
 import { db, syncSource, latestSources } from './_lib/sync.js';
 import { toDownloadUrl } from './_lib/parse.js';
+import { requireUser } from './_lib/auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
+    if (!(await requireUser(req, res))) return;
     const sb = db();
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     let source;

@@ -60,6 +60,7 @@ for (const [m, src] of [['2026-10', 11], ['2026-11', 12]]) {
 const now = new Date().toISOString();
 const db = {
   employees, trips, sales,
+  targets: [{ id: 1, year: 2026, queue: 12000, amount: 24000000 }],
   trucks: drivers.map(([, , p], i) => ({ plate: p, kind: i === 8 ? '6 ล้อ' : '10 ล้อ', number: [1, 2, 6, 7, 8, 9, 10, 11, 12][i] })),
   leaves: [
     { id: 1, employee_id: 9, date: '2026-11-07', kind: 'full', days: 1, note: 'ลากิจ' },
@@ -124,4 +125,17 @@ export async function demoSync(body) {
   const s = db.sources.find((x) => x.id === body?.sourceId) || db.sources[0];
   s.last_synced = new Date().toISOString();
   return { ...s };
+}
+
+// สถานะจำลองสำหรับพรีวิว
+export async function demoStatus() {
+  await new Promise((r) => setTimeout(r, 300));
+  const ms = 60 + Math.round(Math.random() * 80);
+  const latest = ['trips', 'sales'].map((k) => db.sources.find((s) => s.kind === k));
+  return {
+    overall: 'ok', checked_at: new Date().toISOString(), roundtrip: ms + 40,
+    web: { state: 'ok', ms: 40 }, database: { state: 'ok', ms },
+    sources: latest.map((s) => ({ id: s.id, kind: s.kind, month: s.month, state: 'ok', count: s.trip_count, last_synced: s.last_synced })),
+    version: { commit: 'a431251', message: 'แก้: อ่านเดือนจากชื่อไฟล์', env: 'preview' }
+  };
 }

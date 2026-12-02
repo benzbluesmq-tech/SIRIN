@@ -53,7 +53,7 @@ export default function Drivers({ employees, months, month, setMonth, version })
             <td>{i + 1}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(t.date)}</td>
             <td style={{ minWidth: 200 }}>{t.site}</td>
-            <td><span className="pill" style={{ background: '#DBEAFE', color: '#1D4ED8' }}>{t.queue} คิว</span></td>
+            <td><span className="pill" style={{ background: '#F4F4F5', color: '#27272A' }}>{t.queue} คิว</span></td>
             <td>{t.emp?.nickname || t.driver_name}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{t.truck_plate}</td>
           </tr>

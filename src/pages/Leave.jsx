@@ -5,10 +5,10 @@ import { Banner, Select, Table } from '../ui.jsx';
 const today = () => new Date().toLocaleDateString('sv-SE');
 const REASONS = ['ลากิจ', 'ลาป่วย', 'ปิดแพล้น', 'อื่นๆ'];
 const REASON_STYLE = {
-  'ลากิจ': { background: '#DBEAFE', color: '#1D4ED8' },
+  'ลากิจ': { background: '#F4F4F5', color: '#27272A' },
   'ลาป่วย': { background: '#FEE2E2', color: '#B91C1C' },
-  'ปิดแพล้น': { background: '#EDE9FE', color: '#6D28D9' },
-  'อื่นๆ': { background: '#F1F5F9', color: '#475569' }
+  'ปิดแพล้น': { background: '#F4F4F5', color: '#3F3F46' },
+  'อื่นๆ': { background: '#F4F4F5', color: '#52525B' }
 };
 // note เก็บเป็น "ลากิจ" หรือ "อื่นๆ: รายละเอียด"
 const splitNote = (note) => {
@@ -106,7 +106,7 @@ export default function Leave({ employees, version }) {
           </div>
         </div>
         {empById[form.employee_id]?.monthly_wage != null && (
-          <div className="msg" style={{ background: '#E0F2FE', color: '#075985' }}>พนักงานเงินเดือน · บันทึกการลาไว้เป็นประวัติ ไม่หักค่าแรง</div>
+          <div className="msg" style={{ background: '#F4F4F5', color: '#27272A' }}>พนักงานเงินเดือน · บันทึกการลาไว้เป็นประวัติ ไม่หักค่าแรง</div>
         )}
         {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       </section>
@@ -130,7 +130,7 @@ export default function Leave({ employees, version }) {
               {l.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'}</span></td>
             <td style={{ whiteSpace: 'nowrap' }}>
               <span className="pill" style={REASON_STYLE[splitNote(l.note).reason]}>{splitNote(l.note).reason}</span>
-              {splitNote(l.note).detail && <div style={{ fontSize: 12, color: '#64748B', marginTop: 4, whiteSpace: 'normal' }}>{splitNote(l.note).detail}</div>}
+              {splitNote(l.note).detail && <div style={{ fontSize: 12, color: '#71717A', marginTop: 4, whiteSpace: 'normal' }}>{splitNote(l.note).detail}</div>}
             </td>
             <td>{l.days}</td>
             <td style={{ whiteSpace: 'nowrap' }}>

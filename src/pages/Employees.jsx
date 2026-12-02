@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { sb, DEMO } from '../lib/supabase.js';
+import { sb, DEMO, fetchEmployees, saveEmployee } from '../lib/supabase.js';
 import { Banner, Select, Table } from '../ui.jsx';
 
 const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
@@ -15,7 +15,7 @@ function Num({ label, value, onChange, suffix }) {
     <label className="field">{label}
       <div style={{ position: 'relative' }}>
         <input type="number" inputMode="decimal" className={'sel' + (suffix ? ' has-suffix' : '')} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
-        {suffix && <span style={{ position: 'absolute', right: 14, top: 13, color: '#64748B', fontWeight: 400 }}>{suffix}</span>}
+        {suffix && <span style={{ position: 'absolute', right: 14, top: 13, color: '#71717A', fontWeight: 400 }}>{suffix}</span>}
       </div>
     </label>
   );
@@ -29,7 +29,8 @@ function Text({ label, value, onChange, placeholder }) {
   );
 }
 
-export default function Employees({ reload }) {
+export default function Employees({ reload, can }) {
+  const money = can ? can('emp_wage') : true;
   const [emps, setEmps] = useState([]);
   const [trucks, setTrucks] = useState([]);
   const [form, setForm] = useState(EMPTY);
@@ -40,7 +41,7 @@ export default function Employees({ reload }) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    sb.from('employees').select('*').order('seq').then(({ data }) => setEmps(data || []));
+    fetchEmployees().then(setEmps).catch(() => setEmps([]));
     sb.from('trucks').select('*').order('number').then(({ data }) => setTrucks(data || []));
   }, [tick]);
 
@@ -72,13 +73,8 @@ export default function Employees({ reload }) {
       commission_rate: n(form.commission_rate) ?? 10,
       active: form.active
     };
-    let res;
-    if (form.id) {
-      res = await sb.from('employees').update(row).eq('id', form.id);
-    } else {
-      row.seq = Math.max(0, ...emps.map((e) => e.seq || 0)) + 1;
-      res = await sb.from('employees').insert(row);
-    }
+    if (!form.id) row.seq = Math.max(0, ...emps.map((e) => e.seq || 0)) + 1;
+    const res = await saveEmployee(form.id, row, money);
     if (res.error) {
       setMsg({ err: true, text: res.error.code === '23505' ? `ชื่อเล่น "${row.nickname}" มีอยู่แล้ว` : res.error.message });
       return;
@@ -144,8 +140,8 @@ export default function Employees({ reload }) {
       <Banner kicker="เพิ่ม แก้ไข และปิดใช้งานพนักงาน / รถ" title="พนักงาน"
         stats={[['พนักงานทั้งหมด', emps.filter((e) => e.active).length], ['คนขับ', emps.filter((e) => e.active && e.department === 'พนักงานขับรถ').length], ['พนักงานขาย', emps.filter((e) => e.active && e.department === 'พนักงานขาย').length]]} />
 
-      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #14B8A6' }}>
-        <h2 style={{ margin: 0, fontSize: 18, color: '#0F766E' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
+      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #F97316' }}>
+        <h2 style={{ margin: 0, fontSize: 18, color: '#27272A' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
         <div className="filters" style={{ padding: 0 }}>
           <Select label="1. เลือกแผนก" value={form.department} onChange={(d) => setForm((f) => ({
             ...f, department: d,
@@ -164,7 +160,9 @@ export default function Employees({ reload }) {
           <Select label="สถานะ" value={form.active ? '1' : '0'} onChange={(v) => set('active')(v === '1')}
             options={[['1', 'ทำงานอยู่'], ['0', 'ปิดใช้งาน (ลาออก)']]} />
         </div>
-        {isSales ? (
+        {!money ? (
+          <div className="msg" style={{ background: '#F4F4F5', color: '#52525B' }}>🔒 ค่าแรง / ค่าเที่ยว / เงินเดือน ดูและแก้ได้เฉพาะผู้มีสิทธิ์ข้อมูลค่าจ้าง</div>
+        ) : isSales ? (
           <div className="filters" style={{ padding: 0 }}>
             <Num label="เงินเดือน (เว้นว่าง = คิดรายวัน)" value={form.monthly_wage} onChange={set('monthly_wage')} suffix="฿/เดือน" />
             {(form.monthly_wage === '' || form.monthly_wage == null) && <Num label="ค่าแรงรายวัน" value={form.daily_wage} onChange={set('daily_wage')} suffix="฿/วัน" />}
@@ -197,21 +195,21 @@ export default function Employees({ reload }) {
           options={[['on', 'ทำงานอยู่'], ['off', 'ปิดใช้งาน'], ['all', 'ทั้งหมด']]} />
       </section>
 
-      <Table head={['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'ค่าเที่ยว / ค่าโหลด / ค่าคอม', 'ค่าแรง', 'จัดการ']} empty="ไม่มีพนักงาน">
+      <Table head={money ? ['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'ค่าเที่ยว / ค่าโหลด / ค่าคอม', 'ค่าแรง', 'จัดการ'] : ['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'จัดการ']} empty="ไม่มีพนักงาน">
         {list.map((e) => (
           <tr key={e.id} style={e.active ? null : { opacity: 0.55 }}>
             <td style={{ fontWeight: 600 }}>{e.nickname}</td>
             <td style={{ minWidth: 180 }}>{e.full_name}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{e.department}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{e.department === 'พนักงานขับรถ' ? e.truck_plate || '—' : e.plant ? `แพล้น ${e.plant}` : '—'}</td>
-            <td style={{ whiteSpace: 'nowrap' }}>
+            {money && <td style={{ whiteSpace: 'nowrap' }}>
               {e.department === 'พนักงานขาย'
                 ? `คอม · เกิน ${e.commission_threshold ?? 800} คิว ${e.commission_rate ?? 10} ฿/คิว`
                 : e.department === 'พนักงานโหลด' ? `ค่าโหลด ${e.trip_rate ?? 0} ฿/คัน`
                 : e.department === 'พนักงานโกย' ? '—'
                 : e.mix_rate != null ? `ขั้นต่ำ · ≤${e.mix_max_queue} คิว ${e.mix_rate} / ${e.trip_rate}` : `ปกติ · ${e.trip_rate}`}
-            </td>
-            <td style={{ whiteSpace: 'nowrap' }}>{e.monthly_wage != null ? `${e.monthly_wage}/เดือน` : e.daily_wage != null ? `${e.daily_wage}/วัน` : '—'}</td>
+            </td>}
+            {money && <td style={{ whiteSpace: 'nowrap' }}>{e.monthly_wage != null ? `${e.monthly_wage}/เดือน` : e.daily_wage != null ? `${e.daily_wage}/วัน` : '—'}</td>}
             <td style={{ whiteSpace: 'nowrap' }}>
               <button type="button" className="link" onClick={() => edit(e)}>แก้ไข</button>
               <button type="button" className={'link' + (e.active ? ' red' : '')} onClick={() => toggle(e)}>
@@ -222,7 +220,7 @@ export default function Employees({ reload }) {
       </Table>
 
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <h2 style={{ margin: 0, fontSize: 18, color: '#0F766E' }}>รถ</h2>
+        <h2 style={{ margin: 0, fontSize: 18, color: '#27272A' }}>รถ</h2>
         <div className="filters" style={{ padding: 0 }}>
           <Text label="ทะเบียน" value={truck.plate} onChange={(v) => setTruck({ ...truck, plate: v })} placeholder="83-1234" />
           <Select label="ประเภท" value={truck.kind} onChange={(v) => setTruck({ ...truck, kind: v })} options={[['10 ล้อ', '10 ล้อ'], ['6 ล้อ', '6 ล้อ']]} />

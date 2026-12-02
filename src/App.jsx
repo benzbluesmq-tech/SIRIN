@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { sb, configured, runSync, timeLabel, DEMO } from './lib/supabase.js';
-import { Icons } from './ui.jsx';
+import { sb, configured, runSync, timeLabel, DEMO, fetchStatus, fetchEmployees } from './lib/supabase.js';
 import Drivers from './pages/Drivers.jsx';
 import Leave from './pages/Leave.jsx';
 import Pay from './pages/Pay.jsx';
@@ -8,28 +7,75 @@ import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
 import Sales from './pages/Sales.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import Status, { STATE, OVERALL } from './pages/Status.jsx';
+import Login from './pages/Login.jsx';
+import Users, { Account } from './pages/Users.jsx';
+import { auth, can } from './lib/auth.js';
 
 const PAGES = [
-  { id: 'dash', label: 'แดชบอร์ด', color: '#4F46E5', icon: Icons.home, C: Dashboard },
-  { id: 'sales', label: 'ยอดขาย', color: '#DB2777', icon: Icons.chart, C: Sales },
-  { id: 'drivers', label: 'คนขับ', color: '#2563EB', icon: Icons.truck, C: Drivers },
-  { id: 'leave', label: 'วันทำงาน / ลา', color: '#059669', icon: Icons.cal, C: Leave },
-  { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#EA580C', icon: Icons.coin, C: Pay },
-  { id: 'emp', label: 'พนักงาน', color: '#0D9488', icon: Icons.people, C: Employees },
-  { id: 'db', label: 'ฐานข้อมูล', color: '#7C3AED', icon: Icons.db, C: Database }
+  { id: 'dash', label: 'แดชบอร์ด', color: '#F97316', icon: '📊', C: Dashboard },
+  { id: 'sales', label: 'ยอดขาย', color: '#EA580C', icon: '💰', C: Sales },
+  { id: 'drivers', label: 'คนขับ', color: '#18181B', icon: '🚚', C: Drivers },
+  { id: 'leave', label: 'วันทำงาน / ลา', color: '#C2410C', icon: '📅', C: Leave },
+  { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#F97316', icon: '💵', C: Pay },
+  { id: 'emp', label: 'พนักงาน', color: '#27272A', icon: '👥', C: Employees },
+  { id: 'db', label: 'ฐานข้อมูล', color: '#18181B', icon: '🗄️', C: Database },
+  { id: 'status', label: 'สถานะระบบ', color: '#EA580C', icon: '📡', C: Status },
+  { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#18181B', icon: '🔐', C: Users, master: true },
+  { id: 'account', label: 'บัญชีของฉัน', color: '#27272A', icon: '👤', C: Account, hidden: true, master: true }
 ];
+const ONE_MINUTE = 60 * 1000;
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 
 export default function App() {
+  const [me, setMe] = useState(null);
+  const [ready, setReady] = useState(DEMO || !configured);
+  useEffect(() => {
+    if (ready) return;
+    auth.current().then(setMe).catch(() => setMe(null)).finally(() => setReady(true));
+  }, [ready]);
+  if (!ready) return <div style={{ minHeight: '100vh', background: '#0C0A09' }} />;
+  if (!configured) return <Shell me={null} setMe={setMe} />;
+  if (!me) return <Login onDone={setMe} />;
+  return <Shell me={me} setMe={setMe} />;
+}
+
+function Shell({ me, setMe }) {
   const [page, setPage] = useState('dash');
+  const [navOpen, setNavOpen] = useState(false);
+  const go = (id) => { setPage(id); setNavOpen(false); };
   const [employees, setEmployees] = useState([]);
   const [sources, setSources] = useState([]);
   const [month, setMonth] = useState('');
   const [version, setVersion] = useState(0); // เพิ่มทุกครั้งที่ข้อมูลเที่ยววิ่งเปลี่ยน
+  const [status, setStatus] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [checking, setChecking] = useState(false);
+
+  const check = useCallback(async () => {
+    if (me && await auth.heartbeat().catch(() => false)) {
+      await auth.signOut();
+      window.alert('มาสเตอร์ให้ออกจากระบบ กรุณาเข้าสู่ระบบใหม่');
+      setMe(null);
+      return;
+    }
+    setChecking(true);
+    const s = await fetchStatus();
+    setStatus(s);
+    setHistory((h) => [...h, { ms: s.roundtrip, state: s.overall }].slice(-40));
+    setChecking(false);
+  }, [me, setMe]);
+
+  useEffect(() => {
+    if (!configured) return;
+    check();
+    const t = setInterval(check, ONE_MINUTE);
+    return () => clearInterval(t);
+  }, [check, version]);
 
   const load = useCallback(async () => {
-    const [{ data: emps }, { data: srcs }] = await Promise.all([
-      sb.from('employees').select('*').eq('active', true).order('seq'),
+    const [emps, { data: srcs }] = await Promise.all([
+      fetchEmployees({ activeOnly: true }).catch(() => []),
       sb.from('sources').select('*').order('month', { ascending: false, nullsFirst: true })
     ]);
     setEmployees(emps || []);
@@ -67,7 +113,10 @@ export default function App() {
     if (!month && months[0]) setMonth(months[0]);
   }, [months, month]);
 
-  const cur = PAGES.find((p) => p.id === page);
+  const allowed = (p) => (p.master ? me?.role === 'master' : can(me, p.id));
+  const visible = PAGES.filter((p) => !p.hidden && allowed(p));
+  const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES.find((p) => p.id === 'status');
+  const logout = async () => { await auth.signOut(); setMe(null); };
   const latest = sources[0];
 
   if (!configured) {
@@ -79,24 +128,33 @@ export default function App() {
     );
   }
 
-  const shared = { employees, sources, months, month, setMonth, version, reload: afterSync };
+  const shared = { employees, sources, months, month, setMonth, version, reload: afterSync, status, history, recheck: check, checking, me, can: (k) => can(me, k) };
 
   return (
     <div className="app">
-      <nav className="nav">
+      <div className={'nav-scrim' + (navOpen ? ' on' : '')} onClick={() => setNavOpen(false)} />
+      <nav className={'nav' + (navOpen ? ' open' : '')}>
+        <button type="button" className="nav-toggle" aria-label="เมนู" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>{navOpen ? '✕' : '☰'}</button>
         <div className="brand">
           <div className="logo">S</div>
           <div><b>Si-Rin</b><small>ระบบจัดการดูแลภายใน</small></div>
         </div>
-        {PAGES.map((p) => (
-          <button key={p.id} type="button" className={'nav-btn' + (page === p.id ? ' on' : '')}
-            style={{ '--c': p.color }} onClick={() => setPage(p.id)}>
-            <span className="nav-ico">{p.icon}</span>{p.label}
+        {visible.map((p) => (
+          <button key={p.id} type="button" className={'nav-btn' + (cur.id === p.id ? ' on' : '')}
+            style={{ '--c': p.color }} onClick={() => go(p.id)}>
+            <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
           </button>
         ))}
-        <div className="conn">
-          <span><i className="dot" style={{ background: latest?.status === 'error' ? '#F87171' : '#34D399' }} />เชื่อมต่อ Google Sheet</span>
-          <small>ดึงล่าสุด: {timeLabel(latest?.last_synced)}</small>
+        <button type="button" className="conn" onClick={() => go('status')} aria-label="ดูสถานะระบบ">
+          <span><i className={'dot' + (status?.overall === 'ok' ? ' live' : '')} style={{ background: STATE[status?.overall]?.color || '#94A3B8' }} />{status ? OVERALL[status.overall]?.[0] : 'กำลังเช็กระบบ…'}</span>
+          <small>ดึงข้อมูลล่าสุด: {timeLabel(latest?.last_synced)}</small>
+        </button>
+        <div className="me">
+          <button type="button" className="me-id" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
+            <span className="me-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>
+            <span className="nav-lbl"><b>{me.login_id}</b><small>{me.role === 'master' ? 'มาสเตอร์' : 'แอดมิน'}</small></span>
+          </button>
+          <button type="button" className="me-out" onClick={logout} aria-label="ออกจากระบบ" title="ออกจากระบบ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg></button>
         </div>
       </nav>
       <main className="main" style={{ '--c': cur.color }}>

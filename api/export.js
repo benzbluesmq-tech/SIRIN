@@ -2,6 +2,7 @@
 import { db } from './_lib/sync.js';
 import { fillTemplate } from './_lib/export.js';
 import { buildPayroll } from '../src/lib/payroll.js';
+import { requireUser } from './_lib/auth.js';
 
 // ไฟล์แบบฟอร์ม (Sir in_Data.xlsx) — ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้"
 const TEMPLATE_URL = process.env.TEMPLATE_URL ||
@@ -19,6 +20,7 @@ async function all(q) {
 
 export default async function handler(req, res) {
   try {
+    if (!(await requireUser(req, res, 'pay'))) return;
     const month = String(req.query.month || '');
     const periodId = Number(req.query.period || 1);
     if (!/^\d{4}-\d{2}$/.test(month) || ![1, 2, 3].includes(periodId)) {
@@ -28,12 +30,15 @@ export default async function handler(req, res) {
     const from = `${month}-01`;
     const to = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
     const sb = db();
-    const [employees, trips, leaves, sales] = await Promise.all([
+    const [emps, pay, trips, leaves, sales] = await Promise.all([
       all(() => sb.from('employees').select('*').order('seq')),
+      all(() => sb.from('employee_pay').select('*')),
       all(() => sb.from('trips').select('*').gte('date', from).lte('date', to)),
       all(() => sb.from('leaves').select('*').gte('date', from).lte('date', to)),
       all(() => sb.from('sales').select('*').gte('date', from).lte('date', to))
     ]);
+    const payBy = Object.fromEntries(pay.map((p) => [p.employee_id, p]));
+    const employees = emps.map((e) => ({ ...e, ...(payBy[e.id] || {}), id: e.id }));
 
     const t = await fetch(TEMPLATE_URL, { redirect: 'follow' });
     if (!t.ok || (t.headers.get('content-type') || '').includes('text/html')) {

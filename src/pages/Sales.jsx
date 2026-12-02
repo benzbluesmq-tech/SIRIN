@@ -15,7 +15,7 @@ function MoneyCard({ label, value, hint, bg, fg, solid }) {
 
 const q = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 
-const PLANT_STYLE = { 1: { background: '#E0F2FE', color: '#0369A1' }, 2: { background: '#EDE9FE', color: '#6D28D9' } }; // ตรงกับสีแพล้นในแดชบอร์ด
+const PLANT_STYLE = { 1: { background: '#FFEDD5', color: '#C2410C' }, 2: { background: '#F4F4F5', color: '#27272A' } }; // ตรงกับสีแพล้นในแดชบอร์ด
 const uniq = (arr) => [...new Set(arr.filter((x) => x != null && x !== ''))];
 
 // รวมงานวันเดียวกัน ลูกค้าเดียวกัน เซลคนเดียวกัน เป็นบรรทัดเดียว (แท็กแพลนต์ทั้งหมดที่ส่ง)
@@ -43,7 +43,8 @@ function mergeJobs(list) {
   });
 }
 
-export default function Sales({ employees, months, month, setMonth, version }) {
+export default function Sales({ employees, months, month, setMonth, version, can }) {
+  const money = can ? can('sales_pay') : true;
   const [sales, setSales] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -101,48 +102,49 @@ export default function Sales({ employees, months, month, setMonth, version }) {
       </section>
 
       {!who && (
-        <Table head={['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายเดือนนี้'}>
+        <Table head={money ? ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น'] : ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายเดือนนี้'}>
           {people.map((p) => (
             <tr key={p.key} style={{ cursor: 'pointer' }} onClick={() => setWho(p.key)}>
-              <td style={{ fontWeight: 600 }}>{p.key}{!p.emp && <span className="pill" style={{ marginLeft: 8, background: '#F1F5F9', color: '#64748B' }}>ยังไม่อยู่ในรายชื่อพนักงาน</span>}</td>
+              <td style={{ fontWeight: 600 }}>{p.key}{!p.emp && <span className="pill" style={{ marginLeft: 8, background: '#F4F4F5', color: '#71717A' }}>ยังไม่อยู่ในรายชื่อพนักงาน</span>}</td>
               <td>{p.jobs}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{q(p.queue)} คิว</td>
               <td style={{ whiteSpace: 'nowrap' }}>{baht(p.total)} ฿</td>
-              <td style={{ whiteSpace: 'nowrap', fontWeight: 600, color: p.com.amount ? '#BE185D' : '#94A3B8' }}>
+              {money && <td style={{ whiteSpace: 'nowrap', fontWeight: 600, color: p.com.amount ? '#C2410C' : '#A1A1AA' }}>
                 {p.com.amount ? `${baht(p.com.amount)} ฿` : `0 ฿ (ยังไม่ถึง ${p.com.threshold} คิว)`}
-              </td>
+              </td>}
             </tr>
           ))}
         </Table>
       )}
 
-      {sel && (
+      {sel && !money && <div className="msg" style={{ background: '#F4F4F5', color: '#52525B' }}>🔒 ค่าคอม / เงินเดือน ดูได้เฉพาะผู้มีสิทธิ์ข้อมูลค่าจ้าง</div>}
+      {sel && money && (
         <>
           <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 14 }}>
               <b>คิวรวมเดือนนี้ {q(sel.queue)} คิว</b>
-              <span style={{ color: '#64748B' }}>เกณฑ์ค่าคอม {sel.com.threshold} คิว · ส่วนที่เกินจ่ายคิวละ {sel.com.rate} ฿</span>
+              <span style={{ color: '#71717A' }}>เกณฑ์ค่าคอม {sel.com.threshold} คิว · ส่วนที่เกินจ่ายคิวละ {sel.com.rate} ฿</span>
             </div>
-            <div style={{ height: 14, borderRadius: 999, background: '#FCE7F3', overflow: 'hidden' }}>
-              <div style={{ width: `${pct}%`, height: '100%', background: sel.queue > sel.com.threshold ? '#DB2777' : '#F9A8D4' }} />
+            <div style={{ height: 14, borderRadius: 999, background: '#FFEDD5', overflow: 'hidden' }}>
+              <div style={{ width: `${pct}%`, height: '100%', background: sel.queue > sel.com.threshold ? '#EA580C' : '#FDBA74' }} />
             </div>
-            <small style={{ color: '#64748B' }}>
+            <small style={{ color: '#71717A' }}>
               {sel.queue > sel.com.threshold
                 ? `เกินเกณฑ์ ${q(sel.com.extra)} คิว`
                 : `อีก ${q(sel.com.threshold - sel.queue)} คิว จะเริ่มได้ค่าคอม`}
             </small>
           </section>
           <div className="cards">
-            <MoneyCard label="ค่าคอมมิชชั่น" value={`${baht(sel.com.amount)} ฿`} hint={`${q(sel.com.extra)} คิว × ${sel.com.rate} ฿`} bg="#FCE7F3" fg="#BE185D" />
+            <MoneyCard label="ค่าคอมมิชชั่น" value={`${baht(sel.com.amount)} ฿`} hint={`${q(sel.com.extra)} คิว × ${sel.com.rate} ฿`} bg="#FFEDD5" fg="#C2410C" />
             {sel.emp ? (
               <>
                 <MoneyCard label={wage.monthly ? 'เงินเดือน' : 'ค่าแรง'} value={`${baht(wage.base)} ฿`}
                   hint={wage.monthly ? `ลา ${wage.leaveDays} วัน` : `${wage.workDays} วัน × ${sel.emp.daily_wage ?? 0} (ลา ${wage.leaveDays} วัน)`} bg="#D1FAE5" fg="#047857" />
                 <MoneyCard label="ประกันสังคม" value={`−${baht(wage.social)} ฿`} hint="ต่อเดือน" bg="#FEE2E2" fg="#B91C1C" />
-                <MoneyCard label="ยอดสุทธิ" value={`${baht(net)} ฿`} hint="ค่าแรง + ค่าคอม − ประกันสังคม" bg="#DB2777" solid />
+                <MoneyCard label="ยอดสุทธิ" value={`${baht(net)} ฿`} hint="ค่าแรง + ค่าคอม − ประกันสังคม" bg="#EA580C" solid />
               </>
             ) : (
-              <div className="msg" style={{ background: '#F1F5F9', color: '#475569', alignSelf: 'center' }}>
+              <div className="msg" style={{ background: '#F4F4F5', color: '#52525B', alignSelf: 'center' }}>
                 เพิ่ม "{sel.key}" ในหน้าพนักงาน (แผนกพนักงานขาย) เพื่อคำนวณเงินเดือนและยอดสุทธิ
               </div>
             )}
@@ -160,9 +162,9 @@ export default function Sales({ employees, months, month, setMonth, version }) {
                 {s.plants.map((p) => <span key={p} className="pill" style={PLANT_STYLE[p] || PLANT_STYLE[1]}>แพล้น {p}</span>)}
               </div>
             </td>
-            <td style={{ minWidth: 160 }}>{s.sites.join(' · ')}<div style={{ fontSize: 12, color: '#64748B' }}>{s.jobTypes.join(' · ')}{s.items.length > 1 && ` · รวม ${s.items.length} รายการ`}</div></td>
+            <td style={{ minWidth: 160 }}>{s.sites.join(' · ')}<div style={{ fontSize: 12, color: '#71717A' }}>{s.jobTypes.join(' · ')}{s.items.length > 1 && ` · รวม ${s.items.length} รายการ`}</div></td>
             <td style={{ minWidth: 160 }}>{s.customer}</td>
-            <td style={{ whiteSpace: 'nowrap' }}><span className="pill" style={{ background: '#FCE7F3', color: '#BE185D' }}>{q(s.queue)} คิว</span></td>
+            <td style={{ whiteSpace: 'nowrap' }}><span className="pill" style={{ background: '#FFEDD5', color: '#C2410C' }}>{q(s.queue)} คิว</span></td>
             <td style={{ whiteSpace: 'nowrap' }}>{s.priceLabel}</td>
             <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{baht(s.total)} ฿</td>
             <td style={{ whiteSpace: 'nowrap' }}>{s.salesperson || '—'}</td>
