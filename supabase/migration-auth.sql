@@ -118,3 +118,8 @@ grant select on profiles to authenticated;
 
 revoke execute on function is_master(), can(text), can_see_pay(), touch(), password_changed() from public, anon;
 grant execute on function is_master(), can(text), can_see_pay(), touch(), password_changed() to authenticated;
+
+-- เซิร์ฟเวอร์ (service_role) ใช้ตารางใหม่ได้
+grant all on profiles, targets, employee_pay to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
