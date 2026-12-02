@@ -117,6 +117,14 @@ export const auth = {
     return { step: 'done', user: await myProfile() };
   },
 
+  // พรีวิวเท่านั้น: ข้ามหน้าล็อกอิน เข้าเป็นมาสเตอร์หรือแอดมินทันที
+  demoAs: (role) => {
+    const u = demo.users.find((x) => x.role === role);
+    Object.assign(u, { must_change: false, online: true, last_seen: new Date().toISOString() });
+    demo.me = u;
+    return pub(u);
+  },
+
   signOut: async () => {
     if (DEMO) { if (demo.me) demo.me.online = false; demo.me = null; return; }
     await sb.auth.signOut();

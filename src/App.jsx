@@ -31,7 +31,7 @@ const ONE_MINUTE = 60 * 1000;
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 
 export default function App() {
-  const [me, setMe] = useState(null);
+  const [me, setMe] = useState(() => (DEMO ? auth.demoAs('master') : null)); // พรีวิว: ข้ามหน้าล็อกอิน
   const [ready, setReady] = useState(DEMO || !configured);
   useEffect(() => {
     if (ready) return;
@@ -41,7 +41,7 @@ export default function App() {
   if (!configured) return <Shell me={null} setMe={setMe} />;
   if (!me) return <Login onDone={setMe} />;
   if (me.must_change) return <Login start="change" onDone={setMe} />;
-  return <Shell me={me} setMe={setMe} />;
+  return <Shell key={me.id} me={me} setMe={setMe} />;
 }
 
 function Shell({ me, setMe }) {
@@ -162,7 +162,16 @@ function Shell({ me, setMe }) {
         </div>
       </nav>
       <main className="main" style={{ '--c': cur.color }}>
-        {DEMO && <div className="msg" style={{ background: '#FEF3C7', color: '#92400E' }}>พรีวิว · ใช้ข้อมูลตัวอย่าง ข้อมูลจริงจะดึงจาก Google Sheet หลังขึ้นเว็บ</div>}
+        {DEMO && (
+          <div className="msg" style={{ background: '#FEF3C7', color: '#92400E', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+            <span style={{ flex: '1 1 260px' }}>พรีวิว · ใช้ข้อมูลตัวอย่าง · ข้ามหน้าล็อกอินให้แล้ว</span>
+            <span>ดูแบบ:</span>
+            {[['master', 'มาสเตอร์'], ['admin', 'แอดมิน']].map(([r, t]) => (
+              <button key={r} type="button" className={'btn' + (me.role === r ? '' : ' ghost')} style={{ minHeight: 36, padding: '0 14px', fontSize: 14, '--c': '#C2410C' }}
+                aria-pressed={me.role === r} onClick={() => { setMe(auth.demoAs(r)); setPage('dash'); }}>{t}</button>
+            ))}
+          </div>
+        )}
         <cur.C {...shared} />
       </main>
     </div>
