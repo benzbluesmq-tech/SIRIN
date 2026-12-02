@@ -50,3 +50,11 @@ assert.match(toDownloadUrl('https://docs.google.com/spreadsheets/d/1dRo5x_ab/edi
 assert.match(toDownloadUrl('https://drive.google.com/file/d/1RZr-x/view'), /uc\?export=download&id=1RZr-x/);
 assert.equal(toDownloadUrl('hello'), null);
 console.log('parse OK:', res.trips.length, 'trips in', res.month);
+
+// เดือนจากชื่อไฟล์
+import { monthFromTitle } from '../api/_lib/parse.js';
+assert.equal(monthFromTitle('น้ำมัน เดือน ธ.ค. 69 .xlsx'), '2026-12');
+assert.equal(monthFromTitle('น้ำมัน เดือน พ.ย. 69'), '2026-11');
+assert.equal(monthFromTitle('ตารางงาน ธันวาคม 2569'), '2026-12');
+assert.equal(monthFromTitle('Sir in_Data'), null);
+console.log('monthFromTitle ok');

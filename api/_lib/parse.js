@@ -92,7 +92,7 @@ export function parseSheetRows(rows, sheetName) {
 }
 
 // buffer ของไฟล์ xlsx -> { month: 'YYYY-MM', trips }
-export function parseWorkbook(buf) {
+export function parseWorkbook(buf, forcedMonth = null) {
   const wb = XLSX.read(buf, { type: 'buffer', cellDates: true });
   let all = [];
   for (const name of wb.SheetNames) {
@@ -102,7 +102,7 @@ export function parseWorkbook(buf) {
   // เดือนของไฟล์ = เดือนที่มีเที่ยวมากที่สุด
   const count = {};
   for (const t of all) count[t.date.slice(0, 7)] = (count[t.date.slice(0, 7)] || 0) + 1;
-  const month = Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  const month = forcedMonth || Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   const seen = new Set();
   const trips = all.filter((t) => {
     if (t.date.slice(0, 7) !== month) return false;
@@ -195,15 +195,33 @@ const majorityMonth = (list) => {
 };
 
 // แยกชนิดไฟล์อัตโนมัติ: ตารางงาน (ยอดขาย) หรือ ไฟล์น้ำมัน (เที่ยววิ่ง)
-export function parseAny(buf) {
+// ชื่อไฟล์ "น้ำมัน เดือน ธ.ค. 69" / "ตารางงาน ธันวาคม 2569" -> "2026-12" (ไม่เจอ -> null)
+const TH_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+export function monthFromTitle(title) {
+  const s = String(title || '').replace(/\s+/g, ' ');
+  for (let i = 0; i < 12; i++) {
+    for (const name of [TH_FULL_MONTHS[i], TH_SHORT_MONTHS[i], TH_SHORT_MONTHS[i].replace(/\./g, '')]) {
+      const esc = name.replace(/\./g, '\\.');
+      const m = s.match(new RegExp(`(?:^|[^ก-๙])${esc}\\s*(\\d{2,4})`));
+      if (!m) continue;
+      let y = Number(m[1]);
+      if (y < 100) y = y >= 50 ? 2500 + y - 543 : 2000 + y; else if (y > 2400) y -= 543;
+      return `${y}-${String(i + 1).padStart(2, '0')}`;
+    }
+  }
+  return null;
+}
+
+export function parseAny(buf, title = '') {
+  const forced = monthFromTitle(title);
   const wb = XLSX.read(buf, { type: 'buffer', cellDates: true });
   const sheets = wb.SheetNames.map((n) => [n, XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' })]);
   const isSales = sheets.some(([, rows]) => rows.slice(0, 5).some((r) => parseSalesHeader(r?.[0])));
   if (isSales) {
     const all = sheets.flatMap(([, rows]) => parseSalesRows(rows));
-    const month = majorityMonth(all);
+    const month = forced || majorityMonth(all);
     return { kind: 'sales', month, rows: all.filter((s) => s.date.slice(0, 7) === month) };
   }
-  const { month, trips } = parseWorkbook(buf);
+  const { month, trips } = parseWorkbook(buf, forced);
   return { kind: 'trips', month, rows: trips };
 }

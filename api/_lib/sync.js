@@ -11,6 +11,14 @@ export function db() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+// ชื่อไฟล์จาก Content-Disposition (Google ส่งชื่อชีตมาด้วย) ใช้หาเดือนของไฟล์
+function fileName(cd) {
+  const s = String(cd || '');
+  const star = s.match(/filename\*=UTF-8''([^;]+)/i);
+  if (star) { try { return decodeURIComponent(star[1]); } catch { /* ใช้แบบธรรมดา */ } }
+  return s.match(/filename="?([^";]+)"?/i)?.[1] || '';
+}
+
 // ดึงไฟล์ของ source (ไฟล์น้ำมัน = เที่ยววิ่ง, ตารางงาน = ยอดขาย) แล้วแทนที่ข้อมูลของ source นั้น
 export async function syncSource(sb, source) {
   const url = toDownloadUrl(source.link);
@@ -22,7 +30,7 @@ export async function syncSource(sb, source) {
       throw new Error('เปิดไฟล์ไม่ได้ — ตั้งแชร์เป็น "ทุกคนที่มีลิงก์ดูได้"');
     }
     const buf = Buffer.from(await res.arrayBuffer());
-    const { kind, month, rows } = parseAny(buf);
+    const { kind, month, rows } = parseAny(buf, fileName(res.headers.get('content-disposition')));
     if (!month) throw new Error('ไม่พบข้อมูลในไฟล์ (ต้องเป็นไฟล์น้ำมันหรือไฟล์ตารางงาน)');
 
     // เดือนเดียวกัน ชนิดเดียวกัน -> ไฟล์ใหม่แทนที่ไฟล์เก่า
