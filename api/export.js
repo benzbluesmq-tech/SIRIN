@@ -2,7 +2,7 @@
 import { db } from './_lib/sync.js';
 import { fillTemplate } from './_lib/export.js';
 import { buildPayroll } from '../src/lib/payroll.js';
-import { requireUser } from './_lib/auth.js';
+import { requireUser, logEvent } from './_lib/auth.js';
 
 // ไฟล์แบบฟอร์ม (Sir in_Data.xlsx) — ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้"
 const TEMPLATE_URL = process.env.TEMPLATE_URL ||
@@ -20,7 +20,8 @@ async function all(q) {
 
 export default async function handler(req, res) {
   try {
-    if (!(await requireUser(req, res, 'pay'))) return;
+    const me = await requireUser(req, res, 'pay');
+    if (!me) return;
     const month = String(req.query.month || '');
     const periodId = Number(req.query.period || 1);
     if (!/^\d{4}-\d{2}$/.test(month) || ![1, 2, 3].includes(periodId)) {
@@ -48,6 +49,7 @@ export default async function handler(req, res) {
     const out = await fillTemplate(Buffer.from(await t.arrayBuffer()), { month, periodId, ...payroll });
 
     const name = `ค่าจ้าง_${month}_งวด${periodId}.xlsx`;
+    await logEvent(me.profile, 'export', `ค่าจ้าง ${month} · งวด ${periodId}`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="payroll_${month}_p${periodId}.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}`);
     res.status(200).send(out);

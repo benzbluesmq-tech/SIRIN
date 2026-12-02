@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { sb, runSync, monthLabel, timeLabel, DEMO } from '../lib/supabase.js';
+import { logActivity } from '../lib/activity.js';
 import { Banner, Table } from '../ui.jsx';
 
 export default function Database({ sources, reload }) {
@@ -30,6 +31,7 @@ export default function Database({ sources, reload }) {
   const remove = async (s) => {
     if (!DEMO && !window.confirm(`ลบไฟล์เดือน ${monthLabel(s.month)} และข้อมูลของไฟล์นี้?`)) return;
     await sb.from('sources').delete().eq('id', s.id);
+    logActivity('source_delete', `${s.kind === 'sales' ? 'ตารางงาน' : 'ไฟล์น้ำมัน'} ${monthLabel(s.month)}`);
     reload();
   };
 

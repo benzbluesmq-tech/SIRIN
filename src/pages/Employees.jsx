@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sb, DEMO, fetchEmployees, saveEmployee } from '../lib/supabase.js';
+import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
 
 const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
@@ -79,6 +80,7 @@ export default function Employees({ reload, can }) {
       setMsg({ err: true, text: res.error.code === '23505' ? `ชื่อเล่น "${row.nickname}" มีอยู่แล้ว` : res.error.message });
       return;
     }
+    logActivity(form.id ? 'emp_edit' : 'emp_add', `${row.nickname} · ${row.department}`);
     setMsg({ text: form.id ? `แก้ไขข้อมูล ${row.nickname} แล้ว` : `เพิ่ม ${row.nickname} แล้ว` });
     setForm(EMPTY);
     refresh();
@@ -103,6 +105,7 @@ export default function Employees({ reload, can }) {
 
   const toggle = async (e) => {
     await sb.from('employees').update({ active: !e.active }).eq('id', e.id);
+    logActivity('emp_toggle', `${e.nickname} · ${e.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}`);
     refresh();
   };
 

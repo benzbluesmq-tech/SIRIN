@@ -1,15 +1,17 @@
 // POST /api/login { login_id, password }
 //  แอดมิน  -> { session }                (ไอดี + รหัสที่มาสเตอร์ออกให้)
 //  มาสเตอร์ -> { step: 'otp', email }     (ส่งลิงก์เข้าสู่ระบบเข้าอีเมลแล้ว)
-import { admin, anon, adminEmail, body } from './_lib/auth.js';
+import { admin, anon, adminEmail, body, logEvent } from './_lib/auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const fail = () => res.status(401).json({ error: 'ไอดีหรือรหัสผ่านไม่ถูกต้อง' });
+  let tried = '';
+  const fail = () => { logEvent(null, 'login_fail', `ไอดี ${tried || '(ว่าง)'}`); return res.status(401).json({ error: 'ไอดีหรือรหัสผ่านไม่ถูกต้อง' }); };
   try {
     const { login_id, password } = body(req);
+    tried = String(login_id || '').slice(0, 40);
     if (!login_id || !password) return fail();
-    const { data: list } = await admin().from('profiles').select('login_id, role, email');
+    const { data: list } = await admin().from('profiles').select('id, login_id, role, email');
     const p = (list || []).find((x) => x.login_id.toLowerCase() === String(login_id).trim().toLowerCase());
     if (!p) return fail();
     const email = p.role === 'master' ? p.email : adminEmail(p.login_id);
@@ -19,6 +21,7 @@ export default async function handler(req, res) {
     if (error || !data?.session) return fail();
 
     if (p.role !== 'master') {
+      await logEvent(p, 'login');
       const { access_token, refresh_token } = data.session;
       return res.status(200).json({ session: { access_token, refresh_token } });
     }

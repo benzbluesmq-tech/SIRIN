@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchSalesRange, fetchTarget, saveTarget, matchEmployee, baht } from '../lib/supabase.js';
+import { logActivity } from '../lib/activity.js';
 
 const q = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 const pctOf = (a, b) => (b ? (a / b) * 100 : 0);
@@ -56,7 +57,10 @@ export default function YearTarget({ year, employees, version, isMaster }) {
 
   const save = async () => {
     setErr(null);
-    try { await saveTarget(year, edit.queue, edit.amount); setTarget({ year, ...edit }); setEdit(null); } catch (e) { setErr(e.message); }
+    try {
+      await saveTarget(year, edit.queue, edit.amount); setTarget({ year, ...edit }); setEdit(null);
+      logActivity('target', `ปี ${year + 543} · ${q(edit.queue)} คิว · ${baht(edit.amount)} ฿`);
+    } catch (e) { setErr(e.message); }
   };
   const thYear = year + 543;
 

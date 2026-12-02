@@ -1,10 +1,11 @@
 // /api/users — จัดการผู้ใช้ (มาสเตอร์เท่านั้น)
 // GET               -> รายชื่อผู้ใช้
 // POST { action }   -> create | reset | perms | logout | delete
-import { admin, requireUser, adminEmail, body, genPassword } from './_lib/auth.js';
+import { admin, requireUser, adminEmail, body, genPassword, logEvent } from './_lib/auth.js';
 
 const DEFAULT_ADMIN_PERMS = { dash: true, sales: true, drivers: true, leave: true, pay: false, emp: true, db: true, status: true, emp_wage: false, sales_pay: false };
 const ONLINE_MS = 3 * 60 * 1000;
+const PERM_LABEL = { dash: 'แดชบอร์ด', sales: 'ยอดขาย', drivers: 'คนขับ', leave: 'วันทำงาน/ลา', pay: 'ค่าเที่ยว & ค่าจ้าง', emp: 'พนักงาน', db: 'ฐานข้อมูล', status: 'สถานะระบบ', emp_wage: 'ค่าแรงในหน้าพนักงาน', sales_pay: 'ค่าคอม/เงินเดือนในหน้ายอดขาย' };
 
 export default async function handler(req, res) {
   try {
@@ -42,6 +43,7 @@ export default async function handler(req, res) {
           perms: role === 'admin' ? DEFAULT_ADMIN_PERMS : {}, must_change: role === 'master'
         });
         if (e2) { await sb.auth.admin.deleteUser(data.user.id); throw new Error(e2.message); }
+        await logEvent(me.profile, 'user_add', `${login_id} (${role === 'master' ? 'มาสเตอร์' : 'แอดมิน'})`);
         return res.json({ login_id, password });
       }
       case 'reset': {
@@ -49,6 +51,7 @@ export default async function handler(req, res) {
         const { error } = await sb.auth.admin.updateUserById(target.id, { password });
         if (error) throw new Error(error.message);
         await sb.from('profiles').update({ force_logout_at: new Date().toISOString(), must_change: target.role === 'master' }).eq('id', target.id);
+        await logEvent(me.profile, 'user_reset', target.login_id);
         return res.json({ login_id: target.login_id, password });
       }
       case 'perms': {
@@ -56,15 +59,20 @@ export default async function handler(req, res) {
         const perms = Object.fromEntries(Object.keys(DEFAULT_ADMIN_PERMS).map((k) => [k, !!b.perms?.[k]]));
         const { error } = await sb.from('profiles').update({ perms }).eq('id', target.id);
         if (error) throw new Error(error.message);
+        const on = Object.entries(perms).filter(([k, v]) => v && !target.perms?.[k]).map(([k]) => PERM_LABEL[k] || k);
+        const off = Object.entries(perms).filter(([k, v]) => !v && target.perms?.[k]).map(([k]) => PERM_LABEL[k] || k);
+        await logEvent(me.profile, 'user_perms', `${target.login_id}${on.length ? ' · เปิด: ' + on.join(', ') : ''}${off.length ? ' · ปิด: ' + off.join(', ') : ''}`);
         return res.json({ ok: true });
       }
       case 'logout': {
         await sb.from('profiles').update({ force_logout_at: new Date().toISOString(), last_seen: null }).eq('id', target.id);
+        await logEvent(me.profile, 'user_kick', target.login_id);
         return res.json({ ok: true });
       }
       case 'delete': {
         const { error } = await sb.auth.admin.deleteUser(target.id);
         if (error) throw new Error(error.message);
+        await logEvent(me.profile, 'user_delete', target.login_id);
         return res.json({ ok: true });
       }
       default:

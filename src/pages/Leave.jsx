@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sb, fetchLeavesRange, dateLabel, monthRange, DEMO } from '../lib/supabase.js';
+import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -54,6 +55,7 @@ export default function Leave({ employees, version }) {
       setMsg({ err: true, text: error.code === '23505' ? 'วันนี้บันทึกการลาของคนนี้ไว้แล้ว' : error.message });
       return;
     }
+    logActivity(form.id ? 'leave_edit' : 'leave_add', `${empById[row.employee_id]?.nickname || ''} · ${dateLabel(row.date)} · ${row.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'} · ${note}`);
     setMsg({ text: form.id ? 'แก้ไขแล้ว' : 'บันทึกการลาแล้ว' });
     setForm((f) => ({ ...f, id: null }));
     if (form.date < range.from) setRange((r) => ({ ...r, from: form.date }));
@@ -64,6 +66,7 @@ export default function Leave({ employees, version }) {
   const remove = async (l) => {
     if (!DEMO && !window.confirm(`ลบการลาของ ${empById[l.employee_id]?.nickname} วันที่ ${dateLabel(l.date)}?`)) return;
     await sb.from('leaves').delete().eq('id', l.id);
+    logActivity('leave_delete', `${empById[l.employee_id]?.nickname || ''} · ${dateLabel(l.date)}`);
     setTick((t) => t + 1);
   };
 

@@ -10,6 +10,8 @@ import Dashboard from './pages/Dashboard.jsx';
 import Status, { STATE, OVERALL } from './pages/Status.jsx';
 import Login from './pages/Login.jsx';
 import Users, { Account } from './pages/Users.jsx';
+import Activity from './pages/Activity.jsx';
+import { logActivity } from './lib/activity.js';
 import { auth, can } from './lib/auth.js';
 
 const PAGES = [
@@ -22,6 +24,7 @@ const PAGES = [
   { id: 'db', label: 'ฐานข้อมูล', color: '#18181B', icon: '🗄️', C: Database },
   { id: 'status', label: 'สถานะระบบ', color: '#EA580C', icon: '📡', C: Status },
   { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#18181B', icon: '🔐', C: Users, master: true },
+  { id: 'activity', label: 'ประวัติการใช้งาน', color: '#27272A', icon: '📜', C: Activity, master: true },
   { id: 'account', label: 'บัญชีของฉัน', color: '#27272A', icon: '👤', C: Account, hidden: true, master: true }
 ];
 const ONE_MINUTE = 60 * 1000;
@@ -117,7 +120,7 @@ function Shell({ me, setMe }) {
   const allowed = (p) => (p.master ? me?.role === 'master' : can(me, p.id));
   const visible = PAGES.filter((p) => !p.hidden && allowed(p));
   const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES.find((p) => p.id === 'status');
-  const logout = async () => { await auth.signOut(); setMe(null); };
+  const logout = async () => { await logActivity('logout'); await auth.signOut(); setMe(null); };
   const latest = sources[0];
 
   if (!configured) {

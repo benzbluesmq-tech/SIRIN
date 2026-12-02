@@ -47,3 +47,12 @@ export function genPassword(n = 8) {
   globalThis.crypto.getRandomValues(buf);
   return Array.from(buf, (x) => abc[x % abc.length]).join('');
 }
+
+// บันทึกประวัติการใช้งานจากฝั่งเซิร์ฟเวอร์ (ไม่ให้งานหลักล้มถ้าบันทึกไม่สำเร็จ)
+export async function logEvent(profile, action, detail = '') {
+  try {
+    await admin().from('activity_log').insert({
+      user_id: profile?.id || null, login_id: profile?.login_id || '—', action, detail: String(detail).slice(0, 500)
+    });
+  } catch { /* ข้าม */ }
+}

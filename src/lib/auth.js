@@ -68,7 +68,7 @@ export const auth = {
     await sb.auth.getSession(); // รอให้อ่านเซสชันจากลิงก์อีเมล (ถ้ามี)
     const p = await myProfile();
     if (!p) return null;
-    if (FROM_EMAIL_LINK) markLogin();
+    if (FROM_EMAIL_LINK) { markLogin(); sb.rpc('log_activity', { p_action: 'login', p_detail: 'ผ่านลิงก์ในอีเมล' }).then(() => {}, () => {}); }
     return p; // must_change = true -> หน้าเว็บพาไปตั้งรหัสใหม่
 
   },

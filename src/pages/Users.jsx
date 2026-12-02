@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { auth, PERMS, can } from '../lib/auth.js';
 import { timeLabel } from '../lib/supabase.js';
+import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
 
 const EMPTY = { login_id: '', email: '', role: 'admin' };
@@ -127,6 +128,7 @@ export function Account({ me }) {
     try {
       if (f.a !== f.b) throw new Error('รหัสผ่านใหม่ 2 ช่องไม่ตรงกัน');
       await auth.changePassword(f.old, f.a);
+      logActivity('password');
       setF({ old: '', a: '', b: '' }); setMsg({ text: 'เปลี่ยนรหัสผ่านแล้ว' });
     } catch (e) { setMsg({ err: true, text: e.message }); }
   };

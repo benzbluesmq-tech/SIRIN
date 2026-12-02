@@ -3,12 +3,13 @@
 // POST /api/sync  {}            -> ดึงไฟล์เดือนล่าสุดทุกชนิด
 import { db, syncSource, latestSources } from './_lib/sync.js';
 import { toDownloadUrl } from './_lib/parse.js';
-import { requireUser } from './_lib/auth.js';
+import { requireUser, logEvent } from './_lib/auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
-    if (!(await requireUser(req, res))) return;
+    const me = await requireUser(req, res);
+    if (!me) return;
     const sb = db();
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     let source;
@@ -28,6 +29,8 @@ export default async function handler(req, res) {
     }
     if (!source) return res.status(404).json({ error: 'ยังไม่มีไฟล์ข้อมูล' });
     const result = await syncSource(sb, source);
+    const what = `${result.kind === 'sales' ? 'ตารางงาน' : 'ไฟล์น้ำมัน'} ${result.month || ''}`;
+    await logEvent(me.profile, body.link ? 'source_add' : 'sync', result.status === 'ok' ? `${what} · ${result.trip_count} รายการ` : `ไม่สำเร็จ · ${result.message}`);
     if (result.status === 'error' && body.link) await sb.from('sources').delete().eq('id', source.id);
     res.status(result.status === 'ok' ? 200 : 422).json(result);
   } catch (e) {
