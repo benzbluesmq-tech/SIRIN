@@ -54,12 +54,11 @@ export default function Users({ me }) {
             </div>
           </label>
           <Select label="ระดับ" value={form.role} onChange={set('role')} options={[['admin', 'แอดมิน'], ['master', 'มาสเตอร์']]} />
-          {form.role === 'master' && <label className="field">อีเมล (รับลิงก์เข้าสู่ระบบ)<input className="sel" type="email" value={form.email} onChange={set('email')} placeholder="name@gmail.com" /></label>}
         </div>
         <small style={{ color: '#71717A' }}>
           {form.role === 'admin'
-            ? 'คุณตั้งไอดีและรหัสผ่านเอง แล้วนำไปแจก · แอดมินไม่ต้องใช้อีเมล และเปลี่ยนรหัสเองไม่ได้'
-            : 'รหัสที่ตั้งเป็นรหัสชั่วคราว มาสเตอร์ใหม่ต้องตั้งรหัสเองตอนเข้าครั้งแรก และทุกครั้งที่ล็อกอินต้องกดลิงก์ที่ส่งเข้าอีเมล'}
+            ? 'คุณตั้งไอดีและรหัสผ่านเอง แล้วนำไปแจก · แอดมินเปลี่ยนรหัสเองไม่ได้'
+            : 'รหัสที่ตั้งเป็นรหัสชั่วคราว มาสเตอร์ใหม่ต้องตั้งรหัสของตัวเองตอนเข้าครั้งแรก'}
         </small>
         <div><button type="button" className="btn" onClick={() => act(async () => { const r = await auth.addUser(form); setForm(EMPTY); return r; })}>+ เพิ่มผู้ใช้</button></div>
       </section>
@@ -80,11 +79,10 @@ export default function Users({ me }) {
 
       {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')} role="status">{msg.text}</div>}
 
-      <Table head={['ไอดี', 'อีเมล', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้">
+      <Table head={['ไอดี', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้">
         {users.map((u) => [
           <tr key={u.id}>
             <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{u.login_id}{u.id === me.id && <span className="pill" style={{ marginLeft: 6, background: '#FFEDD5', color: '#C2410C' }}>คุณ</span>}</td>
-            <td>{u.email || <span style={{ color: '#71717A' }}>ไม่ใช้อีเมล</span>}</td>
             <td><span className="pill" style={u.role === 'master' ? { background: '#18181B', color: '#fff' } : { background: '#F4F4F5', color: '#27272A' }}>{u.role === 'master' ? 'มาสเตอร์' : 'แอดมิน'}</span></td>
             <td style={{ whiteSpace: 'nowrap' }}><i className="dot" style={{ background: u.online ? '#10B981' : '#A1A1AA' }} />{u.online ? 'ออนไลน์' : u.must_change ? 'ยังไม่เคยเข้า' : 'ออฟไลน์'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{timeLabel(u.last_seen)}</td>
@@ -97,7 +95,7 @@ export default function Users({ me }) {
           </tr>,
           pwFor === u.id && (
             <tr key={u.id + '-pw'}>
-              <td colSpan={6} style={{ background: '#FFFAF5' }}>
+              <td colSpan={5} style={{ background: '#FFFAF5' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
                   <label className="field" style={{ flex: '0 1 300px' }}>รหัสผ่านใหม่ของ {u.login_id} (อย่างน้อย 6 ตัว)
                     <input className="sel" type="text" autoComplete="new-password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} autoFocus />
@@ -110,7 +108,7 @@ export default function Users({ me }) {
           ),
           open === u.id && (
             <tr key={u.id + '-p'}>
-              <td colSpan={6} style={{ background: '#FFFAF5' }}><PermEditor u={u} toggle={toggle} /></td>
+              <td colSpan={5} style={{ background: '#FFFAF5' }}><PermEditor u={u} toggle={toggle} /></td>
             </tr>
           )
         ])}
@@ -155,7 +153,7 @@ export function Account({ me }) {
   };
   return (
     <>
-      <Banner kicker={me.email} title="บัญชีของฉัน" stats={[['ไอดี', me.login_id], ['ระดับ', me.role === 'master' ? 'มาสเตอร์' : 'แอดมิน']]} />
+      <Banner kicker="เปลี่ยนรหัสผ่านของคุณ" title="บัญชีของฉัน" stats={[['ไอดี', me.login_id], ['ระดับ', me.role === 'master' ? 'มาสเตอร์' : 'แอดมิน']]} />
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560 }}>
         <h2 style={{ margin: 0, fontSize: 18 }}>เปลี่ยนรหัสผ่าน</h2>
         <label className="field">รหัสผ่านเดิม<input className="sel" type="password" autoComplete="current-password" value={f.old} onChange={set('old')} /></label>

@@ -1,6 +1,7 @@
 // ระบบล็อกอิน
-//  มาสเตอร์: ไอดี + รหัสผ่าน -> กดลิงก์ในอีเมล -> (เข้าครั้งแรก) ตั้งรหัสใหม่
-//  แอดมิน  : ไอดี + รหัสที่มาสเตอร์ออกให้ (ไม่ใช้อีเมล · เปลี่ยนรหัสเองไม่ได้)
+//  ทุกคน   : ไอดี + รหัสผ่าน (ไม่ใช้อีเมล)
+//  มาสเตอร์: รหัสชั่วคราว -> ต้องตั้งรหัสใหม่ตอนเข้าครั้งแรก · เปลี่ยนรหัสเองได้
+//  แอดมิน  : ใช้รหัสที่มาสเตอร์ตั้งให้ · เปลี่ยนรหัสเองไม่ได้
 // พรีวิว (VITE_DEMO=1) ใช้บัญชีจำลองในหน่วยความจำ
 import { DEMO, sb, authFetch } from './supabase.js';
 
@@ -46,7 +47,7 @@ async function myProfile() {
 const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
 const demo = {
   users: [
-    { id: 1, login_id: 'Master0001', email: 'benzbluesmq@gmail.com', role: 'master', password: '123456', must_change: true, perms: {}, last_seen: ago(3), online: true },
+    { id: 1, login_id: 'Master0001', email: null, role: 'master', password: 'Sirin@2569', must_change: true, perms: {}, last_seen: ago(3), online: true },
     { id: 2, login_id: 'Admin0001', email: null, role: 'admin', password: 'Kx7mPq2R', must_change: false, perms: { ...DEFAULT_ADMIN_PERMS }, last_seen: ago(1), online: true },
     { id: 3, login_id: 'Admin0002', email: null, role: 'admin', password: 'h4TzW9ne', must_change: false, perms: { ...DEFAULT_ADMIN_PERMS }, last_seen: ago(60 * 26), online: false }
   ],
@@ -72,36 +73,28 @@ export const auth = {
 
   },
 
-  // ขั้นที่ 1 -> { step: 'done', user } (แอดมิน) | { step: 'otp', email } (มาสเตอร์)
+  // ไอดี + รหัสผ่าน -> { step: 'done', user } | { step: 'change' } (ต้องตั้งรหัสใหม่)
   signIn: async (loginId, password) => {
     if (DEMO) {
       await wait();
       const u = demo.users.find((x) => x.login_id.toLowerCase() === String(loginId).trim().toLowerCase());
       if (!u || u.password !== password) throw new Error('ไอดีหรือรหัสผ่านไม่ถูกต้อง');
       demo.pending = u;
-      if (u.role === 'master') return { step: 'otp', email: maskEmail(u.email) };
+      if (u.must_change) return { step: 'change' };
       demo.me = u; u.online = true; u.last_seen = new Date().toISOString();
       return { step: 'done', user: pub(u) };
     }
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login_id: loginId, password }) });
     const j = await r.json().catch(() => ({ error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' }));
     if (!r.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ');
-    if (j.step === 'otp') { demo.pending = { email: j.email }; return { step: 'otp', email: maskEmail(j.email) }; }
     const { error } = await sb.auth.setSession(j.session);
     if (error) throw new Error(error.message);
     markLogin();
-    return { step: 'done', user: await myProfile() };
+    const p = await myProfile();
+    return p?.must_change ? { step: 'change' } : { step: 'done', user: p };
   },
 
-  // พรีวิวเท่านั้น: จำลองการกดลิงก์ในอีเมล (เว็บจริงเปิดลิงก์แล้วเข้าเว็บเอง)
-  demoOpenEmailLink: async () => {
-    await wait();
-    if (demo.pending.must_change) return { step: 'change' };
-    demo.me = demo.pending; demo.me.online = true; demo.me.last_seen = new Date().toISOString();
-    return { step: 'done', user: pub(demo.me) };
-  },
-
-  // ขั้นที่ 3 (มาสเตอร์ เข้าครั้งแรก): ตั้งรหัสผ่านใหม่
+  // เข้าครั้งแรกด้วยรหัสชั่วคราว: ตั้งรหัสผ่านใหม่
   setFirstPassword: async (pw) => {
     checkPassword(pw);
     if (DEMO) {
@@ -148,7 +141,8 @@ export const auth = {
       demo.me.password = newPw; return;
     }
     const p = await myProfile();
-    const { error: e1 } = await sb.auth.signInWithPassword({ email: p.email, password: oldPw });
+    const email = p.email || `${p.login_id.toLowerCase()}@admin.sirin.local`;
+    const { error: e1 } = await sb.auth.signInWithPassword({ email, password: oldPw });
     if (e1) throw new Error('รหัสผ่านเดิมไม่ถูกต้อง');
     const { error } = await sb.auth.updateUser({ password: newPw });
     if (error) throw new Error(error.message);
@@ -166,7 +160,6 @@ export const auth = {
     if (String(password || '').length < 6) throw new Error('รหัสผ่านอย่างน้อย 6 ตัว');
     if (!/^[A-Za-z0-9_.-]{3,30}$/.test(login_id || '')) throw new Error('ไอดีใช้ได้เฉพาะอังกฤษ/ตัวเลข 3–30 ตัว');
     if (demo.users.some((u) => u.login_id.toLowerCase() === login_id.toLowerCase())) throw new Error(`ไอดี ${login_id} มีอยู่แล้ว`);
-    if (role === 'master' && !/^\S+@\S+\.\S+$/.test(email || '')) throw new Error('มาสเตอร์ต้องมีอีเมลสำหรับรับลิงก์เข้าสู่ระบบ');
     demo.users.push({ id: demo.nextId++, login_id, email: role === 'master' ? email : null, role, password, must_change: role === 'master', perms: role === 'admin' ? { ...DEFAULT_ADMIN_PERMS } : {}, last_seen: null, online: false });
     return { login_id, password };
   },

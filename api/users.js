@@ -35,14 +35,13 @@ export default async function handler(req, res) {
         const { data: all } = await sb.from('profiles').select('login_id');
         if (all.some((p) => p.login_id.toLowerCase() === login_id.toLowerCase())) return res.status(400).json({ error: `ไอดี ${login_id} มีอยู่แล้ว` });
         const role = b.role === 'master' ? 'master' : 'admin';
-        if (role === 'master' && !/^\S+@\S+\.\S+$/.test(b.email || '')) return res.status(400).json({ error: 'มาสเตอร์ต้องมีอีเมลสำหรับรับลิงก์เข้าสู่ระบบ' });
         const password = b.password;
         if (!okPassword(password)) return res.status(400).json({ error: 'รหัสผ่านอย่างน้อย 6 ตัว' });
-        const email = role === 'master' ? b.email.trim() : adminEmail(login_id);
+        const email = adminEmail(login_id);
         const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
         if (error) throw new Error(error.message);
         const { error: e2 } = await sb.from('profiles').insert({
-          id: data.user.id, login_id, role, email: role === 'master' ? email : null,
+          id: data.user.id, login_id, role, email: null,
           perms: role === 'admin' ? DEFAULT_ADMIN_PERMS : {}, must_change: role === 'master'
         });
         if (e2) { await sb.auth.admin.deleteUser(data.user.id); throw new Error(e2.message); }
