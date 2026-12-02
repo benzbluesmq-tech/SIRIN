@@ -1,7 +1,9 @@
 // /api/users — จัดการผู้ใช้ (มาสเตอร์เท่านั้น)
 // GET               -> รายชื่อผู้ใช้
 // POST { action }   -> create | reset | perms | logout | delete
-import { admin, requireUser, adminEmail, body, genPassword, logEvent } from './_lib/auth.js';
+import { admin, requireUser, adminEmail, body, logEvent } from './_lib/auth.js';
+
+const okPassword = (p) => typeof p === 'string' && p.length >= 6 && p.length <= 72;
 
 const DEFAULT_ADMIN_PERMS = { dash: true, sales: true, drivers: true, leave: true, pay: false, emp: true, db: true, status: true, emp_wage: false, sales_pay: false };
 const ONLINE_MS = 3 * 60 * 1000;
@@ -34,7 +36,8 @@ export default async function handler(req, res) {
         if (all.some((p) => p.login_id.toLowerCase() === login_id.toLowerCase())) return res.status(400).json({ error: `ไอดี ${login_id} มีอยู่แล้ว` });
         const role = b.role === 'master' ? 'master' : 'admin';
         if (role === 'master' && !/^\S+@\S+\.\S+$/.test(b.email || '')) return res.status(400).json({ error: 'มาสเตอร์ต้องมีอีเมลสำหรับรับลิงก์เข้าสู่ระบบ' });
-        const password = genPassword();
+        const password = b.password;
+        if (!okPassword(password)) return res.status(400).json({ error: 'รหัสผ่านอย่างน้อย 6 ตัว' });
         const email = role === 'master' ? b.email.trim() : adminEmail(login_id);
         const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
         if (error) throw new Error(error.message);
@@ -47,7 +50,8 @@ export default async function handler(req, res) {
         return res.json({ login_id, password });
       }
       case 'reset': {
-        const password = genPassword();
+        const password = b.password;
+        if (!okPassword(password)) return res.status(400).json({ error: 'รหัสผ่านอย่างน้อย 6 ตัว' });
         const { error } = await sb.auth.admin.updateUserById(target.id, { password });
         if (error) throw new Error(error.message);
         await sb.from('profiles').update({ force_logout_at: new Date().toISOString(), must_change: target.role === 'master' }).eq('id', target.id);

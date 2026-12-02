@@ -4,7 +4,7 @@ import { timeLabel } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
 
-const EMPTY = { login_id: '', email: '', role: 'admin' };
+const EMPTY = { login_id: '', password: '', email: '', role: 'admin' };
 
 // หน้า "ผู้ใช้และสิทธิ์" — มาสเตอร์เท่านั้น
 export default function Users({ me }) {
@@ -12,7 +12,10 @@ export default function Users({ me }) {
   const [form, setForm] = useState(EMPTY);
   const [open, setOpen] = useState(null); // id ของผู้ใช้ที่กำลังปรับสิทธิ์
   const [msg, setMsg] = useState(null);
-  const [cred, setCred] = useState(null); // { login_id, password } ที่เพิ่งออกให้
+  const [cred, setCred] = useState(null); // { login_id, password } ที่เพิ่งตั้งให้
+  const [pwFor, setPwFor] = useState(null); // id ของผู้ใช้ที่กำลังตั้งรหัสใหม่
+  const [pwNew, setPwNew] = useState('');
+  const [show, setShow] = useState(false);
   const load = () => auth.listUsers().then(setUsers).catch((e) => setMsg({ err: true, text: e.message }));
   useEffect(() => { load(); }, []);
 
@@ -43,23 +46,29 @@ export default function Users({ me }) {
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 style={{ margin: 0, fontSize: 18 }}>เพิ่มผู้ใช้</h2>
         <div className="filters" style={{ padding: 0 }}>
-          <label className="field">ไอดีผู้ใช้<input className="sel" autoCapitalize="none" value={form.login_id} onChange={set('login_id')} placeholder="Admin0003" /></label>
+          <label className="field">ไอดีผู้ใช้<input className="sel" autoCapitalize="none" autoComplete="off" value={form.login_id} onChange={set('login_id')} placeholder="Admin0003" /></label>
+          <label className="field">รหัสผ่าน (อย่างน้อย 6 ตัว)
+            <div style={{ position: 'relative' }}>
+              <input className="sel" type={show ? 'text' : 'password'} autoComplete="new-password" value={form.password} onChange={set('password')} style={{ paddingRight: 64 }} />
+              <button type="button" className="link" onClick={() => setShow(!show)} style={{ position: 'absolute', right: 6, top: 6 }}>{show ? 'ซ่อน' : 'แสดง'}</button>
+            </div>
+          </label>
           <Select label="ระดับ" value={form.role} onChange={set('role')} options={[['admin', 'แอดมิน'], ['master', 'มาสเตอร์']]} />
           {form.role === 'master' && <label className="field">อีเมล (รับลิงก์เข้าสู่ระบบ)<input className="sel" type="email" value={form.email} onChange={set('email')} placeholder="name@gmail.com" /></label>}
         </div>
         <small style={{ color: '#71717A' }}>
           {form.role === 'admin'
-            ? 'ระบบออกรหัสผ่านให้อัตโนมัติ คุณนำไอดีกับรหัสไปแจกเอง · แอดมินไม่ต้องใช้อีเมล และเปลี่ยนรหัสเองไม่ได้'
-            : 'มาสเตอร์ใหม่ต้องตั้งรหัสเองตอนเข้าครั้งแรก และทุกครั้งที่ล็อกอินต้องกดลิงก์ที่ส่งเข้าอีเมล'}
+            ? 'คุณตั้งไอดีและรหัสผ่านเอง แล้วนำไปแจก · แอดมินไม่ต้องใช้อีเมล และเปลี่ยนรหัสเองไม่ได้'
+            : 'รหัสที่ตั้งเป็นรหัสชั่วคราว มาสเตอร์ใหม่ต้องตั้งรหัสเองตอนเข้าครั้งแรก และทุกครั้งที่ล็อกอินต้องกดลิงก์ที่ส่งเข้าอีเมล'}
         </small>
-        <div><button type="button" className="btn" onClick={() => act(async () => { const r = await auth.addUser(form); setForm(EMPTY); return r; })}>+ ออกไอดีและรหัส</button></div>
+        <div><button type="button" className="btn" onClick={() => act(async () => { const r = await auth.addUser(form); setForm(EMPTY); return r; })}>+ เพิ่มผู้ใช้</button></div>
       </section>
 
       {cred && (
         <section className="card" style={{ padding: 20, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, border: '2px solid #F97316', background: '#FFFAF5' }} role="status">
           <div style={{ flex: '1 1 260px' }}>
-            <b>ออกรหัสให้ {cred.login_id} แล้ว</b>
-            <div style={{ fontSize: 13, color: '#52525B' }}>จดหรือคัดลอกไว้ตอนนี้ ปิดแล้วจะดูรหัสนี้อีกไม่ได้ (ออกรหัสใหม่ได้ทุกเมื่อ)</div>
+            <b>ตั้งรหัสให้ {cred.login_id} แล้ว</b>
+            <div style={{ fontSize: 13, color: '#52525B' }}>คัดลอกไปแจกได้เลย ปิดแล้วจะดูรหัสนี้อีกไม่ได้ (ตั้งรหัสใหม่ได้ทุกเมื่อ)</div>
           </div>
           <code style={{ fontSize: 18, padding: '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid #FED7AA' }}>
             ไอดี <b>{cred.login_id}</b> · รหัส <b>{cred.password}</b>
@@ -82,11 +91,23 @@ export default function Users({ me }) {
             <td style={{ whiteSpace: 'nowrap' }}>
               {u.role === 'admin' && <button type="button" className="link" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'ปิดสิทธิ์' : 'ปรับสิทธิ์'}</button>}
               {u.id !== me.id && u.online && <button type="button" className="link" onClick={() => act(() => auth.forceLogout(u.id), `บังคับ ${u.login_id} ออกจากระบบแล้ว`)}>บังคับออก</button>}
-              {u.id !== me.id && <button type="button" className="link" onClick={() =>
-                window.confirm(`ออกรหัสใหม่ให้ ${u.login_id}? รหัสเดิมจะใช้ไม่ได้ และถ้าเปิดเว็บอยู่จะถูกออกจากระบบ`) && act(() => auth.resetPassword(u.id))}>ออกรหัสใหม่</button>}
+              {u.id !== me.id && <button type="button" className="link" onClick={() => { setPwFor(pwFor === u.id ? null : u.id); setPwNew(''); }}>{pwFor === u.id ? 'ยกเลิก' : 'ตั้งรหัสใหม่'}</button>}
               {u.id !== me.id && <button type="button" className="link red" onClick={() => window.confirm(`ลบผู้ใช้ ${u.login_id}?`) && act(() => auth.removeUser(u.id), `ลบ ${u.login_id} แล้ว`)}>ลบ</button>}
             </td>
           </tr>,
+          pwFor === u.id && (
+            <tr key={u.id + '-pw'}>
+              <td colSpan={6} style={{ background: '#FFFAF5' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
+                  <label className="field" style={{ flex: '0 1 300px' }}>รหัสผ่านใหม่ของ {u.login_id} (อย่างน้อย 6 ตัว)
+                    <input className="sel" type="text" autoComplete="new-password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} autoFocus />
+                  </label>
+                  <button type="button" className="btn" onClick={() => act(async () => { const r = await auth.resetPassword(u.id, pwNew); setPwFor(null); return r; })}>บันทึกรหัสใหม่</button>
+                  <small style={{ color: '#71717A', flex: '1 1 220px' }}>รหัสเดิมจะใช้ไม่ได้ทันที และถ้า {u.login_id} เปิดเว็บอยู่จะถูกออกจากระบบ</small>
+                </div>
+              </td>
+            </tr>
+          ),
           open === u.id && (
             <tr key={u.id + '-p'}>
               <td colSpan={6} style={{ background: '#FFFAF5' }}><PermEditor u={u} toggle={toggle} /></td>

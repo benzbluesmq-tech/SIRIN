@@ -54,7 +54,6 @@ const demo = {
 };
 const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
 const pub = (u) => u && ({ id: u.id, login_id: u.login_id, email: u.email, role: u.role, perms: u.perms, must_change: u.must_change, last_seen: u.last_seen, online: u.online });
-const demoGen = () => Array.from({ length: 8 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 54)]).join('');
 
 function checkPassword(pw) {
   if (String(pw || '').length < 8) throw new Error('รหัสผ่านใหม่อย่างน้อย 8 ตัว');
@@ -160,14 +159,14 @@ export const auth = {
     if (!DEMO) return api('/api/users');
     await wait(200); return demo.users.map(pub);
   },
-  // คืน { login_id, password } ให้มาสเตอร์เอาไปแจก
-  addUser: async ({ login_id, role, email }) => {
-    if (!DEMO) return api('/api/users', { action: 'create', login_id, role, email });
+  // มาสเตอร์ตั้งไอดีและรหัสผ่านเอง -> คืน { login_id, password } ไว้คัดลอกไปแจก
+  addUser: async ({ login_id, password, role, email }) => {
+    if (!DEMO) return api('/api/users', { action: 'create', login_id, password, role, email });
     await wait();
+    if (String(password || '').length < 6) throw new Error('รหัสผ่านอย่างน้อย 6 ตัว');
     if (!/^[A-Za-z0-9_.-]{3,30}$/.test(login_id || '')) throw new Error('ไอดีใช้ได้เฉพาะอังกฤษ/ตัวเลข 3–30 ตัว');
     if (demo.users.some((u) => u.login_id.toLowerCase() === login_id.toLowerCase())) throw new Error(`ไอดี ${login_id} มีอยู่แล้ว`);
     if (role === 'master' && !/^\S+@\S+\.\S+$/.test(email || '')) throw new Error('มาสเตอร์ต้องมีอีเมลสำหรับรับลิงก์เข้าสู่ระบบ');
-    const password = demoGen();
     demo.users.push({ id: demo.nextId++, login_id, email: role === 'master' ? email : null, role, password, must_change: role === 'master', perms: role === 'admin' ? { ...DEFAULT_ADMIN_PERMS } : {}, last_seen: null, online: false });
     return { login_id, password };
   },
@@ -179,11 +178,12 @@ export const auth = {
     if (!DEMO) return api('/api/users', { action: 'logout', id });
     await wait(); demo.users.find((x) => x.id === id).online = false;
   },
-  resetPassword: async (id) => {
-    if (!DEMO) return api('/api/users', { action: 'reset', id });
+  resetPassword: async (id, password) => {
+    if (!DEMO) return api('/api/users', { action: 'reset', id, password });
     await wait();
+    if (String(password || '').length < 6) throw new Error('รหัสผ่านอย่างน้อย 6 ตัว');
     const u = demo.users.find((x) => x.id === id);
-    Object.assign(u, { password: demoGen(), online: false, must_change: u.role === 'master' });
+    Object.assign(u, { password, online: false, must_change: u.role === 'master' });
     return { login_id: u.login_id, password: u.password };
   },
   removeUser: async (id) => {
