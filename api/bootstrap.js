@@ -1,11 +1,10 @@
-// POST /api/bootstrap -> สร้างบัญชีมาสเตอร์คนแรก (ทำได้ครั้งเดียว ถ้ามีมาสเตอร์แล้วจะไม่ทำอะไร)
+// GET/POST /api/bootstrap -> สร้างบัญชีมาสเตอร์คนแรก (ทำได้ครั้งเดียว ถ้ามีมาสเตอร์แล้วจะไม่ทำอะไร)
 // ไอดี Master0001 · รหัสชั่วคราว 123456 · ต้องตั้งรหัสใหม่ตอนเข้าครั้งแรก · ทุกครั้งที่เข้าต้องใส่รหัส 6 หลักจากอีเมล
 import { admin } from './_lib/auth.js';
 
 const MASTER = { login_id: 'Master0001', email: process.env.MASTER_EMAIL || 'benzbluesmq@gmail.com', password: '123456' };
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
     const sb = admin();
     const { data: masters } = await sb.from('profiles').select('id').eq('role', 'master').limit(1);
