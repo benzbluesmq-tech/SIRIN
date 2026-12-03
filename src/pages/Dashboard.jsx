@@ -96,11 +96,6 @@ function Gauge({ value, max }) {
     </svg>
   );
 }
-function Spark({ data, color }) {
-  const mx = Math.max(1, ...data), w = 96, h = 28;
-  const pts = data.map((v, i) => `${(i / Math.max(1, data.length - 1)) * w},${h - 3 - (v / mx) * (h - 6)}`).join(' ');
-  return <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true"><polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;
-}
 
 /* ---------- การ์ดรายการเลื่อนได้ (แบบ Folder Data) ---------- */
 function ListCard({ title, sub, head, search, setSearch, children, empty }) {
@@ -232,7 +227,7 @@ export default function Dashboard({ months, month, setMonth, version, employees,
     sellers: { title: 'ตารางยอดขายรายเซลล์', basis: '100%', node: (
       <section className="card" style={{ padding: 22, minWidth: 0 }}>
         <div className="side-head" style={{ flexWrap: 'wrap' }}>
-          <div><h2>ยอดขายรายเซลล์</h2><small>{monthLabel(month)} · แตะแถวเพื่อดูกราฟรายวัน</small></div>
+          <div><h2>ยอดขายรายเซลล์</h2><small>{monthLabel(month)}</small></div>
           <div className="chips"><span>เรียงตาม:</span>
             {[['queue', 'คิว'], ['total', 'ยอดเงิน']].map(([k, t]) => (
               <button key={k} type="button" className={sellSort === k ? 'on' : ''} onClick={() => setSellSort(k)}>{t}</button>
@@ -241,7 +236,7 @@ export default function Dashboard({ months, month, setMonth, version, employees,
         </div>
         <div className="tbl-wrap">
           <table className="plain">
-            <thead><tr><th>ที่</th><th>เซลล์</th><th>งาน</th><th>คิว</th><th>ยอดเงิน</th><th>สัดส่วน</th><th>กราฟรายวัน</th></tr></thead>
+            <thead><tr><th>ที่</th><th>เซลล์</th><th>งาน</th><th>คิว</th><th>ยอดเงิน</th><th>สัดส่วน</th></tr></thead>
             <tbody>
               {sellers.map((s, i) => (
                 <tr key={s.name} className={chosen?.name === s.name ? 'row-sel' : ''} onClick={() => setSel(s.name)} style={{ cursor: 'pointer' }}>
@@ -251,7 +246,6 @@ export default function Dashboard({ months, month, setMonth, version, employees,
                   <td style={{ whiteSpace: 'nowrap' }}>{q(s.queue)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{baht(s.total)} ฿</td>
                   <td><span className="pill" style={{ background: chosen?.name === s.name ? '#ffffff33' : '#E6E9FB', color: chosen?.name === s.name ? '#fff' : '#3A46B5' }}>{pct(s.queue)}%</span></td>
-                  <td><Spark data={s.days} color={chosen?.name === s.name ? '#fff' : '#10B981'} /></td>
                 </tr>
               ))}
             </tbody>

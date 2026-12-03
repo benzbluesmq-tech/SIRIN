@@ -37,10 +37,10 @@ export async function buildLeavePdf(items, issued = new Date().toLocaleDateStrin
     const prefixless = first.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '');
 
     const t = parts(issued);
-    put(t.d, 282, 161, 36); put(MONTHS[t.m], 356, 161, 90); put(t.y, 488, 161, 42);
-    put(prefixless, 230, 229, 122); put(last, 408, 229, 122);
-    put(String(emp?.department || '').replace(/^พนักงาน/, ''), 108, 255, 190);
-    put(emp?.plant ? `แพล้น ${emp.plant}` : '', 340, 255, 190);
+    put(t.d, 282, 156.5, 36); put(MONTHS[t.m], 356, 156.5, 90); put(t.y, 488, 156.5, 42);
+    put(prefixless, 230, 224.5, 122); put(last, 408, 224.5, 122);
+    put(String(emp?.department || '').replace(/^พนักงาน/, ''), 108, 250.8, 190);
+    put(emp?.plant ? `แพล้น ${emp.plant}` : '', 340, 250.8, 190);
 
     const boxY = { 'ลากิจ': 301.7, 'ลาป่วย': 322.7 }[it.reason];
     if (boxY) { // ติ๊กถูก
@@ -48,10 +48,15 @@ export async function buildLeavePdf(items, issued = new Date().toLocaleDateStrin
       page.drawLine({ start: { x: x + 2.5, y }, end: { x: x + 5.5, y: y - 4 }, thickness: 1.6, color: ink });
       page.drawLine({ start: { x: x + 5.5, y: y - 4 }, end: { x: x + 11, y: y + 5.5 }, thickness: 1.6, color: ink });
     }
-    put(shortDate(leave.date), 146, 395, 110); put(shortDate(leave.date), 300, 395, 110);
-    put(String(Number(leave.days)), 480, 395, 36);
+    put(shortDate(leave.date), 146, 391.8, 110); put(shortDate(leave.date), 300, 391.8, 110);
+    put(String(Number(leave.days)), 480, 391.8, 36);
     const why = it.detail || (boxY ? '' : it.reason);
-    put(why, 128, 421, 404);
+    // เหตุผล: ล้นบรรทัดแรกให้ขึ้นบรรทัดที่สอง
+    let l1 = '', l2 = '';
+    for (const ch of Array.from(why)) {
+      if (!l2 && font.widthOfTextAtSize(l1 + ch, 12) <= 404) l1 += ch; else l2 += ch;
+    }
+    put(l1, 128, 418, 404); put(l2, 66, 444, 466);
   }
   return out.save();
 }
