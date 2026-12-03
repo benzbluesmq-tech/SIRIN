@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { sb, fetchLeavesRange, dateLabel, monthRange, DEMO } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
+import { buildLeavePdf, downloadPdf } from '../lib/leavePdf.js';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 const REASONS = ['ลากิจ', 'ลาป่วย', 'ปิดแพล้น', 'อื่นๆ'];
 const REASON_STYLE = {
-  'ลากิจ': { background: '#F4F4F5', color: '#27272A' },
+  'ลากิจ': { background: '#EEF0FB', color: '#262C5E' },
   'ลาป่วย': { background: '#FEE2E2', color: '#B91C1C' },
-  'ปิดแพล้น': { background: '#F4F4F5', color: '#3F3F46' },
-  'อื่นๆ': { background: '#F4F4F5', color: '#52525B' }
+  'ปิดแพล้น': { background: '#EEF0FB', color: '#454C7C' },
+  'อื่นๆ': { background: '#EEF0FB', color: '#5A6290' }
 };
 // note เก็บเป็น "ลากิจ" หรือ "อื่นๆ: รายละเอียด"
 const splitNote = (note) => {
@@ -24,6 +25,8 @@ export default function Leave({ employees, version }) {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [pick, setPick] = useState(new Set());
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
   const [dept, setDept] = useState('พนักงานขับรถ');
@@ -46,7 +49,7 @@ export default function Leave({ employees, version }) {
 
   const save = async () => {
     setBusy(true); setMsg(null);
-    const note = form.reason === 'อื่นๆ' && form.detail.trim() ? `อื่นๆ: ${form.detail.trim()}` : form.reason;
+    const note = form.detail.trim() ? `${form.reason}: ${form.detail.trim()}` : form.reason;
     const row = { employee_id: Number(form.employee_id), date: form.date, kind: form.kind, days: form.kind === 'full' ? 1 : 0.5, note };
     const q = form.id ? sb.from('leaves').update(row).eq('id', form.id) : sb.from('leaves').insert(row);
     const { error } = await q;
@@ -57,7 +60,7 @@ export default function Leave({ employees, version }) {
     }
     logActivity(form.id ? 'leave_edit' : 'leave_add', `${empById[row.employee_id]?.nickname || ''} · ${dateLabel(row.date)} · ${row.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'} · ${note}`);
     setMsg({ text: form.id ? 'แก้ไขแล้ว' : 'บันทึกการลาแล้ว' });
-    setForm((f) => ({ ...f, id: null }));
+    setForm((f) => ({ ...f, id: null, detail: '' }));
     if (form.date < range.from) setRange((r) => ({ ...r, from: form.date }));
     if (form.date > range.to) setRange((r) => ({ ...r, to: form.date }));
     setTick((t) => t + 1);
@@ -77,6 +80,21 @@ export default function Leave({ employees, version }) {
   const full = shown.filter((l) => l.kind === 'full').length;
   const half = shown.filter((l) => l.kind === 'half').length;
   const total = shown.reduce((s, l) => s + Number(l.days), 0);
+  const canPdf = (l) => splitNote(l.note).reason !== 'ปิดแพล้น';
+  const pdfRows = shown.filter(canPdf);
+  const picked = pdfRows.filter((l) => pick.has(l.id));
+  const toggle = (id) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const allOn = pdfRows.length > 0 && picked.length === pdfRows.length;
+  const exportPdf = async () => {
+    setPdfBusy(true); setMsg(null);
+    try {
+      const items = picked.map((l) => ({ leave: l, emp: empById[l.employee_id], ...splitNote(l.note) }));
+      const bytes = await buildLeavePdf(items);
+      downloadPdf(bytes, items.length === 1 ? `ใบลา ${items[0].emp?.nickname || ''} ${items[0].leave.date}.pdf` : `ใบลา ${items.length} ฉบับ.pdf`);
+      logActivity('leave_pdf', `ส่งออกใบลา ${items.length} ฉบับ`);
+    } catch (e) { setMsg({ err: true, text: 'สร้างใบลาไม่สำเร็จ: ' + e.message }); }
+    setPdfBusy(false);
+  };
   const rangeLabel = `${dateLabel(range.from)} – ${dateLabel(range.to)}`;
 
   return (
@@ -96,11 +114,9 @@ export default function Leave({ employees, version }) {
             options={[['full', 'เต็มวัน'], ['half', 'ครึ่งวัน']]} />
           <Select label="หมายเหตุ" value={form.reason} onChange={(v) => setForm({ ...form, reason: v })}
             options={REASONS.map((r) => [r, r])} />
-          {form.reason === 'อื่นๆ' && (
-            <label className="field">รายละเอียด (ไม่บังคับ)
-              <input className="sel" value={form.detail} placeholder="ระบุเหตุผล" onChange={(e) => setForm({ ...form, detail: e.target.value })} />
-            </label>
-          )}
+          <label className="field">ช่องหมายเหตุ (ไม่บังคับ)
+            <input className="sel" value={form.detail} placeholder="เช่น ไปธุระที่อำเภอ / มาโหลดแทนแพล้น 1" onChange={(e) => setForm({ ...form, detail: e.target.value })} />
+          </label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn" style={{ flex: 1 }} disabled={busy || !form.employee_id || !form.date} onClick={save}>
               {form.id ? 'บันทึกการแก้ไข' : '+ บันทึกการลา'}
@@ -109,7 +125,7 @@ export default function Leave({ employees, version }) {
           </div>
         </div>
         {empById[form.employee_id]?.monthly_wage != null && (
-          <div className="msg" style={{ background: '#F4F4F5', color: '#27272A' }}>พนักงานเงินเดือน · บันทึกการลาไว้เป็นประวัติ ไม่หักค่าแรง</div>
+          <div className="msg" style={{ background: '#EEF0FB', color: '#262C5E' }}>พนักงานเงินเดือน · บันทึกการลาไว้เป็นประวัติ ไม่หักค่าแรง</div>
         )}
         {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       </section>
@@ -124,16 +140,24 @@ export default function Leave({ employees, version }) {
         <Select label="พนักงาน" value={listWho} onChange={setListWho}
           options={[['', 'ทุกคน'], ...listStaff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`])]} />
       </section>
-      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้">
+      <section className="card" style={{ padding: '12px 18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+        <b style={{ flex: '1 1 auto' }}>ใบลา (PDF)</b>
+        <button type="button" className="btn" style={{ minHeight: 42, minWidth: 64, gap: 8 }} disabled={!picked.length || pdfBusy} onClick={exportPdf} aria-label={`ดาวน์โหลดใบลา ${picked.length} ฉบับ`} title="ดาวน์โหลดใบลาที่เลือก">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg>{pdfBusy ? '…' : <span>{picked.length}</span>}
+        </button>
+      </section>
+      <Table head={[<input key="all" type="checkbox" aria-label="เลือกทั้งหมด" checked={allOn} onChange={() => setPick(allOn ? new Set() : new Set(pdfRows.map((l) => l.id)))} />, 'วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้"
+        foot={['', `รวม ${shown.length} รายการ`, `${new Set(shown.map((l) => l.employee_id)).size} คน`, '', '', `${shown.reduce((a, l) => a + Number(l.days), 0)} วัน`, '']}>
         {shown.map((l) => (
           <tr key={l.id}>
+            <td>{canPdf(l) ? <input type="checkbox" aria-label="เลือกส่งออกใบลา" checked={pick.has(l.id)} onChange={() => toggle(l.id)} /> : <span title="ปิดแพล้น ไม่ต้องทำใบลา" style={{ color: '#B6BCD8' }}>—</span>}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
             <td>{empById[l.employee_id]?.nickname || '—'}</td>
             <td><span className="pill" style={l.kind === 'full' ? { background: '#D1FAE5', color: '#047857' } : { background: '#FEF3C7', color: '#B45309' }}>
               {l.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'}</span></td>
             <td style={{ whiteSpace: 'nowrap' }}>
               <span className="pill" style={REASON_STYLE[splitNote(l.note).reason]}>{splitNote(l.note).reason}</span>
-              {splitNote(l.note).detail && <div style={{ fontSize: 12, color: '#71717A', marginTop: 4, whiteSpace: 'normal' }}>{splitNote(l.note).detail}</div>}
+              {splitNote(l.note).detail && <div style={{ fontSize: 12, color: '#7A82A8', marginTop: 4, whiteSpace: 'normal' }}>{splitNote(l.note).detail}</div>}
             </td>
             <td>{l.days}</td>
             <td style={{ whiteSpace: 'nowrap' }}>

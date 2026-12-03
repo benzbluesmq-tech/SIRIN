@@ -55,7 +55,7 @@ export default function Users({ me }) {
           </label>
           <Select label="ระดับ" value={form.role} onChange={set('role')} options={[['admin', 'แอดมิน'], ['master', 'มาสเตอร์']]} />
         </div>
-        <small style={{ color: '#71717A' }}>
+        <small style={{ color: '#7A82A8' }}>
           {form.role === 'admin'
             ? 'คุณตั้งไอดีและรหัสผ่านเอง แล้วนำไปแจก · แอดมินเปลี่ยนรหัสเองไม่ได้'
             : 'รหัสที่ตั้งเป็นรหัสชั่วคราว มาสเตอร์ใหม่ต้องตั้งรหัสของตัวเองตอนเข้าครั้งแรก'}
@@ -64,12 +64,12 @@ export default function Users({ me }) {
       </section>
 
       {cred && (
-        <section className="card" style={{ padding: 20, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, border: '2px solid #F97316', background: '#FFFAF5' }} role="status">
+        <section className="card" style={{ padding: 20, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, border: '2px solid #5B6BE8', background: '#F5F6FF' }} role="status">
           <div style={{ flex: '1 1 260px' }}>
             <b>ตั้งรหัสให้ {cred.login_id} แล้ว</b>
-            <div style={{ fontSize: 13, color: '#52525B' }}>คัดลอกไปแจกได้เลย ปิดแล้วจะดูรหัสนี้อีกไม่ได้ (ตั้งรหัสใหม่ได้ทุกเมื่อ)</div>
+            <div style={{ fontSize: 13, color: '#5A6290' }}>คัดลอกไปแจกได้เลย ปิดแล้วจะดูรหัสนี้อีกไม่ได้ (ตั้งรหัสใหม่ได้ทุกเมื่อ)</div>
           </div>
-          <code style={{ fontSize: 18, padding: '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid #FED7AA' }}>
+          <code style={{ fontSize: 18, padding: '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid #C7CEF7' }}>
             ไอดี <b>{cred.login_id}</b> · รหัส <b>{cred.password}</b>
           </code>
           <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(`ไอดี: ${cred.login_id}\nรหัส: ${cred.password}`).then(() => setMsg({ text: 'คัดลอกแล้ว' }))}>คัดลอก</button>
@@ -79,12 +79,13 @@ export default function Users({ me }) {
 
       {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')} role="status">{msg.text}</div>}
 
-      <Table head={['ไอดี', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้">
+      <Table head={['ไอดี', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้"
+        foot={[`รวม ${users.length} ผู้ใช้`, `มาสเตอร์ ${users.filter((u) => u.role === 'master').length} · แอดมิน ${users.filter((u) => u.role === 'admin').length}`, `ออนไลน์ ${users.filter((u) => u.online).length}`, '', '']}>
         {users.map((u) => [
           <tr key={u.id}>
-            <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{u.login_id}{u.id === me.id && <span className="pill" style={{ marginLeft: 6, background: '#FFEDD5', color: '#C2410C' }}>คุณ</span>}</td>
-            <td><span className="pill" style={u.role === 'master' ? { background: '#18181B', color: '#fff' } : { background: '#F4F4F5', color: '#27272A' }}>{u.role === 'master' ? 'มาสเตอร์' : 'แอดมิน'}</span></td>
-            <td style={{ whiteSpace: 'nowrap' }}><i className="dot" style={{ background: u.online ? '#10B981' : '#A1A1AA' }} />{u.online ? 'ออนไลน์' : u.must_change ? 'ยังไม่เคยเข้า' : 'ออฟไลน์'}</td>
+            <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{u.login_id}{u.id === me.id && <span className="pill" style={{ marginLeft: 6, background: '#E6E9FB', color: '#3A46B5' }}>คุณ</span>}</td>
+            <td><span className="pill" style={u.role === 'master' ? { background: '#1F2455', color: '#fff' } : { background: '#EEF0FB', color: '#262C5E' }}>{u.role === 'master' ? 'มาสเตอร์' : 'แอดมิน'}</span></td>
+            <td style={{ whiteSpace: 'nowrap' }}><i className="dot" style={{ background: u.online ? '#10B981' : '#9AA1C4' }} />{u.online ? 'ออนไลน์' : u.must_change ? 'ยังไม่เคยเข้า' : 'ออฟไลน์'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{timeLabel(u.last_seen)}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
               {u.role === 'admin' && <button type="button" className="link" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'ปิดสิทธิ์' : 'ปรับสิทธิ์'}</button>}
@@ -95,20 +96,20 @@ export default function Users({ me }) {
           </tr>,
           pwFor === u.id && (
             <tr key={u.id + '-pw'}>
-              <td colSpan={5} style={{ background: '#FFFAF5' }}>
+              <td colSpan={5} style={{ background: '#F5F6FF' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
                   <label className="field" style={{ flex: '0 1 300px' }}>รหัสผ่านใหม่ของ {u.login_id} (อย่างน้อย 6 ตัว)
                     <input className="sel" type="text" autoComplete="new-password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} autoFocus />
                   </label>
                   <button type="button" className="btn" onClick={() => act(async () => { const r = await auth.resetPassword(u.id, pwNew); setPwFor(null); return r; })}>บันทึกรหัสใหม่</button>
-                  <small style={{ color: '#71717A', flex: '1 1 220px' }}>รหัสเดิมจะใช้ไม่ได้ทันที และถ้า {u.login_id} เปิดเว็บอยู่จะถูกออกจากระบบ</small>
+                  <small style={{ color: '#7A82A8', flex: '1 1 220px' }}>รหัสเดิมจะใช้ไม่ได้ทันที และถ้า {u.login_id} เปิดเว็บอยู่จะถูกออกจากระบบ</small>
                 </div>
               </td>
             </tr>
           ),
           open === u.id && (
             <tr key={u.id + '-p'}>
-              <td colSpan={5} style={{ background: '#FFFAF5' }}><PermEditor u={u} toggle={toggle} /></td>
+              <td colSpan={5} style={{ background: '#F5F6FF' }}><PermEditor u={u} toggle={toggle} /></td>
             </tr>
           )
         ])}
@@ -126,13 +127,13 @@ function PermEditor({ u, toggle }) {
           <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{g}</legend>
           {PERMS.filter((p) => p.group === g).map((p) => (
             <label key={p.key} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, minHeight: 32, cursor: 'pointer' }}>
-              <input type="checkbox" checked={can(u, p.key)} onChange={() => toggle(u, p.key)} style={{ width: 20, height: 20, accentColor: '#F97316' }} />
-              {p.label}{p.money && <span className="pill" style={{ background: '#FFEDD5', color: '#C2410C' }}>ค่าจ้าง</span>}
+              <input type="checkbox" checked={can(u, p.key)} onChange={() => toggle(u, p.key)} style={{ width: 20, height: 20, accentColor: '#5B6BE8' }} />
+              {p.label}{p.money && <span className="pill" style={{ background: '#E6E9FB', color: '#3A46B5' }}>ค่าจ้าง</span>}
             </label>
           ))}
         </fieldset>
       ))}
-      <small style={{ color: '#71717A', alignSelf: 'flex-end' }}>บันทึกทันทีที่ติ๊ก · แอดมินเห็นผลเมื่อโหลดหน้าใหม่</small>
+      <small style={{ color: '#7A82A8', alignSelf: 'flex-end' }}>บันทึกทันทีที่ติ๊ก · แอดมินเห็นผลเมื่อโหลดหน้าใหม่</small>
     </div>
   );
 }

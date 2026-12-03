@@ -44,3 +44,28 @@ assert.equal(calcDailyPay({ month: '2026-11', periodId: 1, emp: sal, leaves: [{ 
 assert.equal(calcDailyPay({ month: '2026-11', periodId: 3, emp: sal, leaves: [{ date: '2026-11-22', days: 1 }] }).wage, 12000);
 assert.equal(calcLoadPay({ month: '2026-11', periodId: 3, emp: sal, sales: [], leaves: [{ days: 3 }] }).wage, 12000);
 console.log('salaried OK');
+
+// โยกค่าโหลด: บิว (แพล้น 1) ลาวันที่ 29 → อ๊อด (แพล้น 2) โหลดแทน
+{
+  const bew = { id: 1, nickname: 'บิว', department: 'พนักงานโหลด', plant: 1, trip_rate: 10, daily_wage: 350, social_security: 600 };
+  const odd = { id: 2, nickname: 'ออด', department: 'พนักงานโหลด', plant: 2, trip_rate: 10, daily_wage: 350, social_security: 600 };
+  const employees = [bew, odd];
+  const sales = [
+    { date: '2026-11-29', plant: 1, queue: 5, drivers: '1.2.6' },
+    { date: '2026-11-29', plant: 2, queue: 3, drivers: '7' },
+    { date: '2026-11-28', plant: 1, queue: 4, drivers: '1.2' }
+  ];
+  const leaves = [{ employee_id: 1, date: '2026-11-29', kind: 'full', days: 1 }];
+  const before = calcLoadPay({ month: '2026-11', periodId: 3, emp: bew, sales, leaves, employees });
+  assert.equal(before.conflicts, 1); assert.equal(before.fee, 50);
+  const transfers = [{ id: 9, date: '2026-11-29', plant: 1, from_employee_id: 1, to_employee_id: 2 }];
+  const b = calcLoadPay({ month: '2026-11', periodId: 3, emp: bew, sales, leaves, employees, transfers });
+  assert.equal(b.conflicts, 0); assert.equal(b.fee, 20); assert.equal(b.trucks, 2); assert.equal(b.outCount, 1);
+  const o = calcLoadPay({ month: '2026-11', periodId: 3, emp: odd, sales, leaves: [], employees, transfers });
+  assert.equal(o.fee, 10 + 30); assert.equal(o.inCount, 1); assert.equal(o.rows.find((r) => r.inFrom).inFrom, 'บิว');
+  const { buildPayroll } = await import('../src/lib/payroll.js');
+  const pr = buildPayroll({ month: '2026-11', periodId: 3, employees, trips: [], leaves, sales, transfers });
+  const ob = pr.entries.find((e) => e.emp.id === 2);
+  assert.equal(ob.cells[29], 40); assert.equal(pr.entries.find((e) => e.emp.id === 1).cells[29], 'ลา');
+  console.log('load transfer OK');
+}

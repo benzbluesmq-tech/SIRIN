@@ -16,7 +16,7 @@ export function periodDays(month, periodId) {
 
 const leaveMark = (l) => (l.kind === 'half' ? 'ลา½' : 'ลา');
 
-export function buildPayroll({ month, periodId, employees, trips, leaves, sales }) {
+export function buildPayroll({ month, periodId, employees, trips, leaves, sales, transfers = [] }) {
   const days = periodDays(month, periodId);
   const period = PERIODS.find((x) => x.id === periodId);
   const out = [];
@@ -41,15 +41,16 @@ export function buildPayroll({ month, periodId, employees, trips, leaves, sales 
         note: r.minTrips ? `ค่าเที่ยวขั้นต่ำ ${r.minTrips} เที่ยว` : ''
       };
     } else if (emp.department === 'พนักงานโหลด') {
-      const r = calcLoadPay({ month, periodId, emp, sales, leaves: myLeaves });
-      // ช่องวันที่ = ค่าโหลดของวันนั้น (บาท)
-      const perDay = Object.fromEntries(r.rows.map((x) => [Number(x.date.slice(8, 10)), x.amount]));
+      const r = calcLoadPay({ month, periodId, emp, sales, leaves: myLeaves, transfers, employees });
+      // ช่องวันที่ = ค่าโหลดของวันนั้น (บาท) รวมวันที่รับโยกมา
+      const perDay = {};
+      for (const x of r.rows) { const k = Number(x.date.slice(8, 10)); perDay[k] = (perDay[k] || 0) + x.amount; }
       for (const d of days) cells[d] = leaveByDay[d] ? leaveMark(leaveByDay[d]) : perDay[d] || null;
       row = {
         group: 'general', trips: r.trucks, tripFee: r.fee,
         wageDays: r.isLast && !r.salaried ? r.workDays : null, wage: r.isLast ? r.wage : null,
         tax: r.tax, social: r.social,
-        note: r.salaried ? 'เงินเดือน' : ''
+        note: [r.salaried ? 'เงินเดือน' : '', r.inCount ? `รับโยกค่าโหลด ${r.inCount} วัน` : '', r.outCount ? `โยกค่าโหลดออก ${r.outCount} วัน` : ''].filter(Boolean).join(' · ')
       };
     } else if (emp.department === 'พนักงานโกย') {
       const r = calcDailyPay({ month, periodId, emp, leaves: myLeaves });

@@ -7,25 +7,25 @@ import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
 import Sales from './pages/Sales.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import Status, { STATE, OVERALL } from './pages/Status.jsx';
+import { STATE, OVERALL } from './pages/Status.jsx';
 import Login from './pages/Login.jsx';
 import Users, { Account } from './pages/Users.jsx';
 import Activity from './pages/Activity.jsx';
 import { logActivity } from './lib/activity.js';
 import { auth, can } from './lib/auth.js';
+import { Logo } from './ui.jsx';
 
 const PAGES = [
-  { id: 'dash', label: 'แดชบอร์ด', color: '#F97316', icon: '📊', C: Dashboard },
-  { id: 'sales', label: 'ยอดขาย', color: '#EA580C', icon: '💰', C: Sales },
-  { id: 'drivers', label: 'คนขับ', color: '#18181B', icon: '🚚', C: Drivers },
-  { id: 'leave', label: 'วันทำงาน / ลา', color: '#C2410C', icon: '📅', C: Leave },
-  { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#F97316', icon: '💵', C: Pay },
-  { id: 'emp', label: 'พนักงาน', color: '#27272A', icon: '👥', C: Employees },
-  { id: 'db', label: 'ฐานข้อมูล', color: '#18181B', icon: '🗄️', C: Database },
-  { id: 'status', label: 'สถานะระบบ', color: '#EA580C', icon: '📡', C: Status },
-  { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#18181B', icon: '🔐', C: Users, master: true },
-  { id: 'activity', label: 'ประวัติการใช้งาน', color: '#27272A', icon: '📜', C: Activity, master: true },
-  { id: 'account', label: 'บัญชีของฉัน', color: '#27272A', icon: '👤', C: Account, hidden: true, master: true }
+  { id: 'dash', label: 'แดชบอร์ด', color: '#4F5FD8', icon: '📊', C: Dashboard },
+  { id: 'sales', label: 'ยอดขาย', color: '#5B6BE8', icon: '💰', C: Sales },
+  { id: 'drivers', label: 'คนขับ', color: '#3A8FD8', icon: '🚚', C: Drivers },
+  { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
+  { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#4F5FD8', icon: '💵', C: Pay },
+  { id: 'emp', label: 'พนักงาน', color: '#3A46B5', icon: '👥', C: Employees },
+  { id: 'db', label: 'Data', color: '#3A8FD8', icon: '🗄️', C: Database, group: 'settings' },
+  { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#3A46B5', icon: '🔐', C: Users, master: true, group: 'settings' },
+  { id: 'activity', label: 'Log', color: '#5B6BE8', icon: '📜', C: Activity, master: true, group: 'settings' },
+  { id: 'account', label: 'บัญชีของฉัน', color: '#3A46B5', icon: '👤', C: Account, hidden: true, master: true }
 ];
 const ONE_MINUTE = 60 * 1000;
 const TWO_HOURS = 2 * 60 * 60 * 1000;
@@ -47,6 +47,7 @@ export default function App() {
 function Shell({ me, setMe }) {
   const [page, setPage] = useState('dash');
   const [navOpen, setNavOpen] = useState(false);
+  const [setOpen, setSetOpen] = useState(false);
   const go = (id) => { setPage(id); setNavOpen(false); };
   const [employees, setEmployees] = useState([]);
   const [sources, setSources] = useState([]);
@@ -63,6 +64,7 @@ function Shell({ me, setMe }) {
       setMe(null);
       return;
     }
+    if (me?.role !== 'master') return; // สถานะระบบ: มาสเตอร์เท่านั้น
     setChecking(true);
     const s = await fetchStatus();
     setStatus(s);
@@ -119,9 +121,12 @@ function Shell({ me, setMe }) {
 
   const allowed = (p) => (p.master ? me?.role === 'master' : can(me, p.id));
   const visible = PAGES.filter((p) => !p.hidden && allowed(p));
-  const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES.find((p) => p.id === 'status');
+  const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES[0];
   const logout = async () => { await logActivity('logout'); await auth.signOut(); setMe(null); };
   const latest = sources[0];
+  const idx = visible.findIndex((p) => p.id === cur.id);
+  const prev = visible[idx - 1], next = visible[idx + 1];
+  const goPage = (p) => { setPage(p.id); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   if (!configured) {
     return (
@@ -132,34 +137,58 @@ function Shell({ me, setMe }) {
     );
   }
 
-  const shared = { employees, sources, months, month, setMonth, version, reload: afterSync, status, history, recheck: check, checking, me, can: (k) => can(me, k) };
+  const shared = { goTo: (id) => setPage(id), canGo: (id) => visible.some((p) => p.id === id), employees, sources, months, month, setMonth, version, reload: afterSync, status, history, recheck: check, checking, me, can: (k) => can(me, k) };
 
   return (
     <div className="app">
+      <button type="button" className="menu-fab" aria-label="เปิดเมนู" onClick={() => setNavOpen(true)}>☰</button>
       <div className={'nav-scrim' + (navOpen ? ' on' : '')} onClick={() => setNavOpen(false)} />
       <nav className={'nav' + (navOpen ? ' open' : '')}>
-        <button type="button" className="nav-toggle" aria-label="เมนู" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>{navOpen ? '✕' : '☰'}</button>
+        <button type="button" className="nav-toggle" aria-label="ปิดเมนู" onClick={() => setNavOpen(false)}>✕</button>
         <div className="brand">
-          <div className="logo">S</div>
-          <div><b>Si-Rin</b><small>ระบบจัดการดูแลภายใน</small></div>
+          <Logo onLight />
+          <small>Si-Rin · ระบบจัดการดูแลภายใน</small>
         </div>
-        {visible.map((p) => (
+        <button type="button" className="profile" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
+          <span className="pf-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>
+          <b>{me.login_id} <i className="dot live" style={{ margin: 0, background: '#10B981' }} /></b>
+          <small>Status : {me.role === 'master' ? 'Master' : 'Admin'}</small>
+        </button>
+        {visible.filter((p) => !p.group).map((p) => (
           <button key={p.id} type="button" className={'nav-btn' + (cur.id === p.id ? ' on' : '')}
             style={{ '--c': p.color }} onClick={() => go(p.id)}>
             <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
           </button>
         ))}
-        <button type="button" className="conn" onClick={() => go('status')} aria-label="ดูสถานะระบบ">
-          <span><i className={'dot' + (status?.overall === 'ok' ? ' live' : '')} style={{ background: STATE[status?.overall]?.color || '#94A3B8' }} />{status ? OVERALL[status.overall]?.[0] : 'กำลังเช็กระบบ…'}</span>
-          <small>ดึงข้อมูลล่าสุด: {timeLabel(latest?.last_synced)}</small>
-        </button>
-        <div className="me">
-          <button type="button" className="me-id" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
-            <span className="me-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>
-            <span className="nav-lbl"><b>{me.login_id}</b><small>{me.role === 'master' ? 'มาสเตอร์' : 'แอดมิน'}</small></span>
+        {visible.some((p) => p.group === 'settings') && (() => {
+          const kids = visible.filter((p) => p.group === 'settings');
+          const open = setOpen || kids.some((k) => k.id === cur.id);
+          return (
+            <>
+              <button type="button" className={'nav-btn' + (open ? ' open' : '') + (kids.some((k) => k.id === cur.id) ? ' on' : '')} aria-expanded={open} onClick={() => setSetOpen(!setOpen)}>
+                <span className="nav-ico" aria-hidden="true">⚙️</span><span className="nav-lbl">ตั้งค่า</span><span className="chev" aria-hidden="true">▼</span>
+              </button>
+              {open && (
+                <div className="nav-sub">
+                  {kids.map((p) => (
+                    <button key={p.id} type="button" className={'nav-btn child' + (cur.id === p.id ? ' on' : '')} onClick={() => go(p.id)}>
+                      <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          );
+        })()}
+        {me.role === 'master' ? (
+          <button type="button" className="conn" onClick={() => go('db')} aria-label="ดูสถานะระบบ">
+            <span><i className={'dot' + (status?.overall === 'ok' ? ' live' : '')} style={{ background: STATE[status?.overall]?.color || '#94A3B8' }} />{status ? OVERALL[status.overall]?.[0] : 'กำลังเช็กระบบ…'}</span>
+            <small>ดึงข้อมูลล่าสุด: {timeLabel(latest?.last_synced)}</small>
           </button>
-          <button type="button" className="me-out" onClick={logout} aria-label="ออกจากระบบ" title="ออกจากระบบ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg></button>
-        </div>
+        ) : <div style={{ marginTop: 'auto' }} />}
+        <button type="button" className="logout" onClick={logout}>
+          <span className="nav-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg></span>Log Out
+        </button>
       </nav>
       <main className="main" style={{ '--c': cur.color }}>
         {DEMO && (
@@ -167,13 +196,23 @@ function Shell({ me, setMe }) {
             <span style={{ flex: '1 1 260px' }}>พรีวิว · ใช้ข้อมูลตัวอย่าง · ข้ามหน้าล็อกอินให้แล้ว</span>
             <span>ดูแบบ:</span>
             {[['master', 'มาสเตอร์'], ['admin', 'แอดมิน']].map(([r, t]) => (
-              <button key={r} type="button" className={'btn' + (me.role === r ? '' : ' ghost')} style={{ minHeight: 36, padding: '0 14px', fontSize: 14, '--c': '#C2410C' }}
+              <button key={r} type="button" className={'btn' + (me.role === r ? '' : ' ghost')} style={{ minHeight: 36, padding: '0 14px', fontSize: 14, '--c': '#3A46B5' }}
                 aria-pressed={me.role === r} onClick={() => { setMe(auth.demoAs(r)); setPage('dash'); }}>{t}</button>
             ))}
           </div>
         )}
         <cur.C {...shared} />
       </main>
+      {prev && (
+        <button type="button" className="pager left" onClick={() => goPage(prev)} aria-label={`ไปหน้า ${prev.label}`}>
+          <span className="arr" aria-hidden="true">‹</span><span className="plbl"><small>ก่อนหน้า</small>{prev.label}</span>
+        </button>
+      )}
+      {next && (
+        <button type="button" className="pager right" onClick={() => goPage(next)} aria-label={`ไปหน้า ${next.label}`}>
+          <span className="plbl"><small>ถัดไป</small>{next.label}</span><span className="arr" aria-hidden="true">›</span>
+        </button>
+      )}
     </div>
   );
 }

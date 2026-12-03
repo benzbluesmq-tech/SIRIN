@@ -1,10 +1,18 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { monthLabel } from './lib/supabase.js';
+import logoLight from './assets/logo.png';
+import logoDark from './assets/logo-dark.png';
+
+// โลโก้ สิระชัยกรุ๊ป
+// พื้นเข้ม (เมนู) ใช้ตัวอักษรไทยสีขาว · พื้นสว่าง (หน้าล็อกอิน) ใช้สีดำตามต้นฉบับ
+export function Logo({ style, onLight }) {
+  return <img className="logo-img" src={onLight ? logoLight : logoDark} alt="สิระชัยกรุ๊ป SRC Sirachai-Group" style={style} />;
+}
 
 export function Banner({ kicker, title, stats }) {
   return (
     <header className="banner">
       <div>
-        <span className="k">{kicker}</span>
         <h1>{title}</h1>
       </div>
       <div className="stats">
@@ -31,16 +39,31 @@ export function MonthSelect({ months, value, onChange }) {
   return <Select label="เดือน" value={value} onChange={onChange} options={opts} />;
 }
 
-export function Table({ head, children, empty, colSpan }) {
+// foot: แถวรวมท้ายตาราง — array ยาวเท่า head (ช่องว่างใส่ '') แสดงเมื่อมีข้อมูล
+export function Table({ head, children, empty, colSpan, foot }) {
   const rows = Array.isArray(children) ? children.filter(Boolean) : children;
   const isEmpty = Array.isArray(rows) && rows.length === 0;
+  // แสดงสูงสุด 25 แถว เกินนั้นเลื่อนดูในกรอบ (หัวตาราง/แถวรวมค้างไว้)
+  const box = useRef(null);
+  const [maxH, setMaxH] = useState(null);
+  const count = Array.isArray(rows) ? rows.length : 0;
+  useLayoutEffect(() => {
+    const trs = box.current?.querySelectorAll('tbody tr');
+    if (!trs || trs.length <= 25) { setMaxH(null); return; }
+    const top = box.current.querySelector('table').getBoundingClientRect().top;
+    const foot = box.current.querySelector('tfoot')?.getBoundingClientRect().height || 0;
+    setMaxH(Math.ceil(trs[24].getBoundingClientRect().bottom - top + foot));
+  }, [count, children]);
   return (
-    <section className="card tbl-wrap">
+    <section className="card tbl-wrap" ref={box} style={maxH ? { maxHeight: maxH, overflowY: 'auto' } : undefined}>
       <table>
-        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>
           {isEmpty ? <tr><td className="empty" colSpan={colSpan || head.length}>{empty || 'ไม่มีข้อมูล'}</td></tr> : rows}
         </tbody>
+        {foot && !isEmpty && (
+          <tfoot><tr>{foot.map((f, i) => <td key={i}>{f}</td>)}</tr></tfoot>
+        )}
       </table>
     </section>
   );

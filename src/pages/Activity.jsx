@@ -39,7 +39,7 @@ export default function Activity({ me, version }) {
 
   return (
     <>
-      <Banner kicker="ใครทำอะไร เมื่อไร · เก็บย้อนหลัง 1 ปี" title="ประวัติการใช้งาน"
+      <Banner kicker="ใครทำอะไร เมื่อไร · เก็บย้อนหลัง 1 ปี" title="Log"
         stats={[['รายการ', list.length], ['ผู้ใช้', people.filter((p) => p !== '—').length], ['เข้าระบบไม่สำเร็จ', fails]]} />
 
       <section className="card filters">
@@ -53,18 +53,19 @@ export default function Activity({ me, version }) {
         <div className="msg warn" role="status">⚠️ มีการเข้าสู่ระบบไม่สำเร็จ {fails} ครั้งในช่วงนี้ ลองกรองประเภท "เข้า/ออกระบบ" เพื่อดูรายละเอียด</div>
       )}
 
-      {!loading && list.length === 0 && <div className="card" style={{ padding: 32, textAlign: 'center', color: '#71717A' }}>ไม่มีรายการในช่วงนี้</div>}
+      {!loading && list.length === 0 && <div className="card" style={{ padding: 32, textAlign: 'center', color: '#7A82A8' }}>ไม่มีรายการในช่วงนี้</div>}
 
       {days.map((d) => (
-        <Table key={d.k} head={[dayHead(d.k), 'ผู้ใช้', 'กิจกรรม', 'รายละเอียด']}>
+        <Table key={d.k} head={[dayHead(d.k), 'ผู้ใช้', 'กิจกรรม', 'รายละเอียด']}
+          foot={[`รวม ${d.items.length} รายการ`, `${new Set(d.items.map((r) => r.login_id)).size} ผู้ใช้`, '', '']}>
           {d.items.map((r) => {
             const a = ACTIONS[r.action] || { icon: '•', label: r.action };
             return (
               <tr key={r.id}>
-                <td style={{ whiteSpace: 'nowrap', width: 110, color: '#52525B' }}>{time(r.at)} น.</td>
-                <td style={{ whiteSpace: 'nowrap', fontWeight: 600, width: 140 }}>{r.login_id === '—' ? <span style={{ color: '#71717A' }}>ไม่ทราบ</span> : r.login_id}</td>
+                <td style={{ whiteSpace: 'nowrap', width: 110, color: '#5A6290' }}>{time(r.at)} น.</td>
+                <td style={{ whiteSpace: 'nowrap', fontWeight: 600, width: 140 }}>{r.login_id === '—' ? <span style={{ color: '#7A82A8' }}>ไม่ทราบ</span> : r.login_id}</td>
                 <td style={{ whiteSpace: 'nowrap', width: 220 }}>
-                  <span className="pill" style={a.warn ? { background: '#FEE2E2', color: '#991B1B' } : { background: '#FFEDD5', color: '#9A3412' }}>
+                  <span className="pill" style={a.warn ? { background: '#FEE2E2', color: '#991B1B' } : { background: '#E6E9FB', color: '#2F3A9A' }}>
                     <span aria-hidden="true">{a.icon}</span> {a.label}
                   </span>
                 </td>

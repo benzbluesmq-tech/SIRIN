@@ -11,6 +11,7 @@ const employees = drivers.map(([n, f, p], i) => ({
 }));
 employees.push(
   { id: 22, seq: 22, full_name: 'นาย ชูเกียรติ คำแก้ว', nickname: 'ออด', aliases: [], department: 'พนักงานโหลด', plant: 2, trip_rate: 10, monthly_wage: 15000, daily_wage: null, social_security: 600, active: true },
+  { id: 24, seq: 21, full_name: 'นาย ภูริ (ตัวอย่าง)', nickname: 'บิว', aliases: [], department: 'พนักงานโหลด', plant: 1, trip_rate: 10, daily_wage: 350, social_security: 600, active: true },
   { id: 23, seq: 23, full_name: 'นาย ฉัตริน แซ่ลิ้ม', nickname: 'ปาล์ม', aliases: [], department: 'พนักงานโกย', plant: 1, trip_rate: 0, daily_wage: 350, social_security: 600, active: true },
   { id: 20, seq: 20, full_name: 'คุณ นอร์ท (ตัวอย่าง)', nickname: 'นอร์ท', aliases: [], department: 'พนักงานขาย', monthly_wage: 15000, daily_wage: null, social_security: 600, commission_threshold: 800, commission_rate: 10, trip_rate: 0, active: true },
   { id: 21, seq: 21, full_name: 'คุณ วาสนา (ตัวอย่าง)', nickname: 'วาสนา', aliases: [], department: 'พนักงานขาย', monthly_wage: null, daily_wage: 400, social_security: 600, commission_threshold: 800, commission_rate: 10, trip_rate: 0, active: true }
@@ -59,12 +60,14 @@ for (const [m, src] of [['2026-10', 11], ['2026-11', 12]]) {
 }
 const now = new Date().toISOString();
 const db = {
-  employees, trips, sales,
+  employees, trips, sales, load_transfers: [],
   targets: [{ id: 1, year: 2026, queue: 12000, amount: 24000000 }],
   trucks: drivers.map(([, , p], i) => ({ plate: p, kind: i === 8 ? '6 ล้อ' : '10 ล้อ', number: [1, 2, 6, 7, 8, 9, 10, 11, 12][i] })),
   leaves: [
     { id: 1, employee_id: 9, date: '2026-11-07', kind: 'full', days: 1, note: 'ลากิจ' },
     { id: 2, employee_id: 4, date: '2026-11-14', kind: 'full', days: 1, note: 'ลาป่วย' },
+    { id: 4, employee_id: 24, date: '2026-11-29', kind: 'full', days: 1, note: 'ลากิจ' },
+    { id: 5, employee_id: 24, date: '2026-11-24', kind: 'half', days: 0.5, note: 'ลาป่วย' },
     { id: 3, employee_id: 2, date: '2026-11-22', kind: 'half', days: 0.5, note: 'อื่นๆ: ไปธุระที่อำเภอ' }
   ],
   sources: [

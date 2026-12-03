@@ -17,7 +17,7 @@ async function timed(fn) {
 
 export default async function handler(req, res) {
   res.setHeader('cache-control', 'no-store');
-  try { if (!(await requireUser(req, res))) return; } catch (e) { return res.status(500).json({ error: String(e.message || e) }); }
+  try { if (!(await requireUser(req, res, 'master'))) return; } catch (e) { return res.status(500).json({ error: String(e.message || e) }); }
   const started = Date.now();
   const checks = {};
 
