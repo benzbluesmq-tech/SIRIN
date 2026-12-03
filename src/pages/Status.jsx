@@ -27,11 +27,11 @@ function Item({ title, desc, state, rows, message }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <b style={{ fontSize: 16 }}>{title}</b><Chip state={state} />
       </div>
-      <small style={{ color: '#71717A' }}>{desc}</small>
+      <small style={{ color: '#7A82A8' }}>{desc}</small>
       {message && <div className="msg" style={{ background: STATE[state]?.bg, color: STATE[state]?.text, padding: '8px 12px', fontSize: 13 }}>{message}</div>}
       {rows.map(([k, v]) => (
-        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 14, borderTop: '1px dashed #E7E5E4', paddingTop: 8 }}>
-          <span style={{ color: '#71717A' }}>{k}</span><b style={{ fontWeight: 600, textAlign: 'right' }}>{v}</b>
+        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 14, borderTop: '1px dashed #E3E6F4', paddingTop: 8 }}>
+          <span style={{ color: '#7A82A8' }}>{k}</span><b style={{ fontWeight: 600, textAlign: 'right' }}>{v}</b>
         </div>
       ))}
     </section>
@@ -46,7 +46,7 @@ export default function Status({ status, history, recheck, checking }) {
 
   return (
     <>
-      <h2 style={{ margin: '8px 4px 0', fontSize: 20, color: '#27272A' }}>📡 สถานะระบบ <small style={{ fontSize: 13, fontWeight: 400, color: '#71717A' }}>· เห็นเฉพาะมาสเตอร์ · ตรวจอัตโนมัติทุก 1 นาที · เช็กล่าสุด {timeLabel(status.checked_at)} · {status.roundtrip ?? '—'} ms</small></h2>
+      <h2 style={{ margin: '8px 4px 0', fontSize: 20, color: '#262C5E' }}>📡 สถานะระบบ <small style={{ fontSize: 13, fontWeight: 400, color: '#7A82A8' }}>· เห็นเฉพาะมาสเตอร์ · ตรวจอัตโนมัติทุก 1 นาที · เช็กล่าสุด {timeLabel(status.checked_at)} · {status.roundtrip ?? '—'} ms</small></h2>
 
       <section style={{ background: o.bg, border: `2px solid ${o.color}`, borderRadius: 18, padding: '18px 22px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
         <i className={'dot' + (status.overall === 'ok' ? ' live' : '')} style={{ width: 14, height: 14, background: o.color, margin: 0 }} />
@@ -77,7 +77,7 @@ export default function Status({ status, history, recheck, checking }) {
             <div key={i} title={`${h.ms} ms`} style={{ flex: 1, maxWidth: 24, minHeight: 4, borderRadius: '3px 3px 0 0', height: `${Math.max(6, (h.ms / max) * 100)}%`, background: STATE[h.state]?.color || '#EF4444' }} />
           ))}
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12, fontSize: 13, color: '#52525B' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12, fontSize: 13, color: '#5A6290' }}>
           {Object.values(STATE).map((s) => <span key={s.label}><i className="dot" style={{ background: s.color }} />{s.label}</span>)}
         </div>
       </section>

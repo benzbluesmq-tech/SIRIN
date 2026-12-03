@@ -16,16 +16,16 @@ import { auth, can } from './lib/auth.js';
 import { Logo } from './ui.jsx';
 
 const PAGES = [
-  { id: 'dash', label: 'แดชบอร์ด', color: '#F97316', icon: '📊', C: Dashboard },
-  { id: 'sales', label: 'ยอดขาย', color: '#EA580C', icon: '💰', C: Sales },
-  { id: 'drivers', label: 'คนขับ', color: '#18181B', icon: '🚚', C: Drivers },
-  { id: 'leave', label: 'วันทำงาน / ลา', color: '#C2410C', icon: '📅', C: Leave },
-  { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#F97316', icon: '💵', C: Pay },
-  { id: 'emp', label: 'พนักงาน', color: '#27272A', icon: '👥', C: Employees },
-  { id: 'db', label: 'Data', color: '#18181B', icon: '🗄️', C: Database },
-  { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#18181B', icon: '🔐', C: Users, master: true },
-  { id: 'activity', label: 'ประวัติการใช้งาน', color: '#27272A', icon: '📜', C: Activity, master: true },
-  { id: 'account', label: 'บัญชีของฉัน', color: '#27272A', icon: '👤', C: Account, hidden: true, master: true }
+  { id: 'dash', label: 'แดชบอร์ด', color: '#4F5FD8', icon: '📊', C: Dashboard },
+  { id: 'sales', label: 'ยอดขาย', color: '#5B6BE8', icon: '💰', C: Sales },
+  { id: 'drivers', label: 'คนขับ', color: '#3A8FD8', icon: '🚚', C: Drivers },
+  { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
+  { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#4F5FD8', icon: '💵', C: Pay },
+  { id: 'emp', label: 'พนักงาน', color: '#3A46B5', icon: '👥', C: Employees },
+  { id: 'db', label: 'Data', color: '#3A8FD8', icon: '🗄️', C: Database },
+  { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#3A46B5', icon: '🔐', C: Users, master: true },
+  { id: 'activity', label: 'ประวัติการใช้งาน', color: '#5B6BE8', icon: '📜', C: Activity, master: true },
+  { id: 'account', label: 'บัญชีของฉัน', color: '#3A46B5', icon: '👤', C: Account, hidden: true, master: true }
 ];
 const ONE_MINUTE = 60 * 1000;
 const TWO_HOURS = 2 * 60 * 60 * 1000;
@@ -145,9 +145,14 @@ function Shell({ me, setMe }) {
       <nav className={'nav' + (navOpen ? ' open' : '')}>
         <button type="button" className="nav-toggle" aria-label="ปิดเมนู" onClick={() => setNavOpen(false)}>✕</button>
         <div className="brand">
-          <Logo />
-          <div><b>Si-Rin</b><small>ระบบจัดการดูแลภายใน</small></div>
+          <Logo onLight />
+          <small>Si-Rin · ระบบจัดการดูแลภายใน</small>
         </div>
+        <button type="button" className="profile" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
+          <span className="pf-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>
+          <b>{me.login_id} <i className="dot live" style={{ margin: 0, background: '#10B981' }} /></b>
+          <small>Status : {me.role === 'master' ? 'Master' : 'Admin'}</small>
+        </button>
         {visible.map((p) => (
           <button key={p.id} type="button" className={'nav-btn' + (cur.id === p.id ? ' on' : '')}
             style={{ '--c': p.color }} onClick={() => go(p.id)}>
@@ -160,13 +165,9 @@ function Shell({ me, setMe }) {
             <small>ดึงข้อมูลล่าสุด: {timeLabel(latest?.last_synced)}</small>
           </button>
         ) : <div style={{ marginTop: 'auto' }} />}
-        <div className="me">
-          <button type="button" className="me-id" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
-            <span className="me-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>
-            <span className="nav-lbl"><b>{me.login_id}</b><small>{me.role === 'master' ? 'มาสเตอร์' : 'แอดมิน'}</small></span>
-          </button>
-          <button type="button" className="me-out" onClick={logout} aria-label="ออกจากระบบ" title="ออกจากระบบ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg></button>
-        </div>
+        <button type="button" className="logout" onClick={logout}>
+          <span className="nav-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg></span>Log Out
+        </button>
       </nav>
       <main className="main" style={{ '--c': cur.color }}>
         {DEMO && (
@@ -174,7 +175,7 @@ function Shell({ me, setMe }) {
             <span style={{ flex: '1 1 260px' }}>พรีวิว · ใช้ข้อมูลตัวอย่าง · ข้ามหน้าล็อกอินให้แล้ว</span>
             <span>ดูแบบ:</span>
             {[['master', 'มาสเตอร์'], ['admin', 'แอดมิน']].map(([r, t]) => (
-              <button key={r} type="button" className={'btn' + (me.role === r ? '' : ' ghost')} style={{ minHeight: 36, padding: '0 14px', fontSize: 14, '--c': '#C2410C' }}
+              <button key={r} type="button" className={'btn' + (me.role === r ? '' : ' ghost')} style={{ minHeight: 36, padding: '0 14px', fontSize: 14, '--c': '#3A46B5' }}
                 aria-pressed={me.role === r} onClick={() => { setMe(auth.demoAs(r)); setPage('dash'); }}>{t}</button>
             ))}
           </div>

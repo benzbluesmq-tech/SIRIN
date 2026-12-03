@@ -16,7 +16,7 @@ function Num({ label, value, onChange, suffix }) {
     <label className="field">{label}
       <div style={{ position: 'relative' }}>
         <input type="number" inputMode="decimal" className={'sel' + (suffix ? ' has-suffix' : '')} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
-        {suffix && <span style={{ position: 'absolute', right: 14, top: 13, color: '#71717A', fontWeight: 400 }}>{suffix}</span>}
+        {suffix && <span style={{ position: 'absolute', right: 14, top: 13, color: '#7A82A8', fontWeight: 400 }}>{suffix}</span>}
       </div>
     </label>
   );
@@ -143,8 +143,8 @@ export default function Employees({ reload, can }) {
       <Banner kicker="เพิ่ม แก้ไข และปิดใช้งานพนักงาน / รถ" title="พนักงาน"
         stats={[['พนักงานทั้งหมด', emps.filter((e) => e.active).length], ['คนขับ', emps.filter((e) => e.active && e.department === 'พนักงานขับรถ').length], ['พนักงานขาย', emps.filter((e) => e.active && e.department === 'พนักงานขาย').length]]} />
 
-      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #F97316' }}>
-        <h2 style={{ margin: 0, fontSize: 18, color: '#27272A' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
+      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #5B6BE8' }}>
+        <h2 style={{ margin: 0, fontSize: 18, color: '#262C5E' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
         <div className="filters" style={{ padding: 0 }}>
           <Select label="1. เลือกแผนก" value={form.department} onChange={(d) => setForm((f) => ({
             ...f, department: d,
@@ -164,7 +164,7 @@ export default function Employees({ reload, can }) {
             options={[['1', 'ทำงานอยู่'], ['0', 'ปิดใช้งาน (ลาออก)']]} />
         </div>
         {!money ? (
-          <div className="msg" style={{ background: '#F4F4F5', color: '#52525B' }}>🔒 ค่าแรง / ค่าเที่ยว / เงินเดือน ดูและแก้ได้เฉพาะผู้มีสิทธิ์ข้อมูลค่าจ้าง</div>
+          <div className="msg" style={{ background: '#EEF0FB', color: '#5A6290' }}>🔒 ค่าแรง / ค่าเที่ยว / เงินเดือน ดูและแก้ได้เฉพาะผู้มีสิทธิ์ข้อมูลค่าจ้าง</div>
         ) : isSales ? (
           <div className="filters" style={{ padding: 0 }}>
             <Num label="เงินเดือน (เว้นว่าง = คิดรายวัน)" value={form.monthly_wage} onChange={set('monthly_wage')} suffix="฿/เดือน" />
@@ -224,7 +224,7 @@ export default function Employees({ reload, can }) {
       </Table>
 
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <h2 style={{ margin: 0, fontSize: 18, color: '#27272A' }}>รถ</h2>
+        <h2 style={{ margin: 0, fontSize: 18, color: '#262C5E' }}>รถ</h2>
         <div className="filters" style={{ padding: 0 }}>
           <Text label="ทะเบียน" value={truck.plate} onChange={(v) => setTruck({ ...truck, plate: v })} placeholder="83-1234" />
           <Select label="ประเภท" value={truck.kind} onChange={(v) => setTruck({ ...truck, kind: v })} options={[['10 ล้อ', '10 ล้อ'], ['6 ล้อ', '6 ล้อ']]} />

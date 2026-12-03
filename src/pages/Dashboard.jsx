@@ -4,23 +4,23 @@ import { Banner, Select, MonthSelect } from '../ui.jsx';
 import YearTarget from './YearTarget.jsx';
 
 // สีแพล้น (ผ่านการตรวจสีสำหรับผู้มีภาวะตาบอดสีแล้ว)
-export const PLANT_COLOR = { 1: '#F97316', 2: '#18181B' };
+export const PLANT_COLOR = { 1: '#5B6BE8', 2: '#2BB8BE' };
 const q = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 const norm = (s) => String(s || '').replace(/\s/g, '');
 
 function Tile({ label, value, unit, sub, color }) {
   return (
     <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 4, borderTop: `5px solid ${color}` }}>
-      <span style={{ fontSize: 13, fontWeight: 600, color: '#52525B' }}>{label}</span>
-      <b style={{ fontSize: 30, lineHeight: 1.15, color: '#18181B' }}>{value} <small style={{ fontSize: 15, fontWeight: 500, color: '#71717A' }}>{unit}</small></b>
-      {sub && <small style={{ fontSize: 13, color: '#71717A' }}>{sub}</small>}
+      <span style={{ fontSize: 13, fontWeight: 600, color: '#5A6290' }}>{label}</span>
+      <b style={{ fontSize: 30, lineHeight: 1.15, color: '#1F2455' }}>{value} <small style={{ fontSize: 15, fontWeight: 500, color: '#7A82A8' }}>{unit}</small></b>
+      {sub && <small style={{ fontSize: 13, color: '#7A82A8' }}>{sub}</small>}
     </div>
   );
 }
 
 function Legend() {
   return (
-    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: '#3F3F46' }}>
+    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: '#454C7C' }}>
       {[1, 2].map((p) => (
         <span key={p} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <i style={{ width: 12, height: 12, borderRadius: 3, background: PLANT_COLOR[p], display: 'inline-block' }} />แพล้น {p}
@@ -75,13 +75,13 @@ export default function Dashboard({ months, month, setMonth, version, employees,
       <YearTarget year={Number((month || new Date().toISOString()).slice(0, 4))} employees={employees || []} version={version} isMaster={me?.role === 'master'} />
 
       {!loading && !sales.length ? (
-        <div className="card" style={{ padding: 32, textAlign: 'center', color: '#71717A' }}>
+        <div className="card" style={{ padding: 32, textAlign: 'center', color: '#7A82A8' }}>
           ยังไม่มีข้อมูลยอดขายเดือนนี้ · เพิ่มไฟล์ตารางงานในหน้า Data
         </div>
       ) : (
         <>
           <div className="cards">
-            <Tile label="จำนวนคิวทั้งหมด" value={q(stat.queue)} unit="คิว" sub={`${baht(stat.total)} ฿ · ${stat.jobs} งาน`} color="#F97316" />
+            <Tile label="จำนวนคิวทั้งหมด" value={q(stat.queue)} unit="คิว" sub={`${baht(stat.total)} ฿ · ${stat.jobs} งาน`} color="#5B6BE8" />
             {[1, 2].map((p) => (
               <Tile key={p} label={`แพล้น ${p}`} value={q(stat.plant[p].queue)} unit="คิว"
                 sub={`${pct(stat.plant[p].queue)}% ของทั้งหมด · ${baht(stat.plant[p].total)} ฿ · ${stat.plant[p].jobs} งาน`} color={PLANT_COLOR[p]} />
@@ -100,7 +100,7 @@ export default function Dashboard({ months, month, setMonth, version, employees,
                   style={{ flex: stat.plant[p].queue, background: PLANT_COLOR[p], borderRadius: 4, minWidth: 4 }} />
               ))}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#3F3F46', flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#454C7C', flexWrap: 'wrap', gap: 8 }}>
               <span>แพล้น 1 · <b>{q(stat.plant[1].queue)} คิว</b> ({pct(stat.plant[1].queue)}%)</span>
               <span>แพล้น 2 · <b>{q(stat.plant[2].queue)} คิว</b> ({pct(stat.plant[2].queue)}%)</span>
             </div>
@@ -119,12 +119,12 @@ export default function Dashboard({ months, month, setMonth, version, employees,
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
               {top.map((c, i) => (
                 <li key={c.name} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(hover === i ? null : i)}
-                  style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr)', gap: 10, alignItems: 'center', padding: '8px 6px', borderRadius: 10, background: hover === i ? '#F4F4F5' : 'transparent' }}>
-                  <span style={{ fontWeight: 700, color: i < 3 ? '#F97316' : '#A1A1AA', textAlign: 'center' }}>{i + 1}</span>
+                  style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr)', gap: 10, alignItems: 'center', padding: '8px 6px', borderRadius: 10, background: hover === i ? '#EEF0FB' : 'transparent' }}>
+                  <span style={{ fontWeight: 700, color: i < 3 ? '#5B6BE8' : '#9AA1C4', textAlign: 'center' }}>{i + 1}</span>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 10, rowGap: 2, fontSize: 14 }}>
                       <span style={{ flex: '1 1 180px', minWidth: 0 }}>{c.name}</span>
-                      <span style={{ whiteSpace: 'nowrap', color: '#3F3F46' }}>
+                      <span style={{ whiteSpace: 'nowrap', color: '#454C7C' }}>
                         <b>{q(c.queue)} คิว</b> · {baht(c.total)} ฿
                       </span>
                     </div>
@@ -134,7 +134,7 @@ export default function Dashboard({ months, month, setMonth, version, employees,
                       {c.p2 > 0 && <div style={{ flex: c.p2, background: PLANT_COLOR[2], borderRadius: 4 }} />}
                     </div>
                     {hover === i && (
-                      <small style={{ color: '#71717A' }}>
+                      <small style={{ color: '#7A82A8' }}>
                         แพล้น 1 {q(c.p1)} คิว · แพล้น 2 {q(c.p2)} คิว · {c.jobs} งาน
                       </small>
                     )}

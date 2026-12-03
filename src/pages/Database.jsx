@@ -41,8 +41,8 @@ export default function Database({ sources, reload, me, status, history, recheck
     <>
       <Banner kicker="เชื่อมต่อ Google Sheet รายเดือน" title="Data"
         stats={[['ไฟล์ที่เก็บ', `${sources.length} / 30`], ['เดือนปัจจุบัน', monthLabel(latest?.month)], ['ดึงล่าสุด', timeLabel(latest?.last_synced)]]} />
-      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #A1A1AA' }}>
-        <label htmlFor="sheet-link" style={{ fontSize: 18, fontWeight: 600, color: '#3F3F46' }}>เพิ่มไฟล์เดือนใหม่</label>
+      <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #9AA1C4' }}>
+        <label htmlFor="sheet-link" style={{ fontSize: 18, fontWeight: 600, color: '#454C7C' }}>เพิ่มไฟล์เดือนใหม่</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <input id="sheet-link" type="url" className="sel" style={{ flex: '1 1 260px', width: 'auto' }}
             placeholder="วางลิงก์ Google Sheet ที่นี่" value={link} onChange={(e) => setLink(e.target.value)} />
@@ -50,7 +50,7 @@ export default function Database({ sources, reload, me, status, history, recheck
             {busy === 'add' ? 'กำลังดึง…' : 'ดึงข้อมูล'}
           </button>
         </div>
-        <small style={{ color: '#71717A' }}>ใช้ได้ทั้งไฟล์น้ำมัน และไฟล์ตารางงาน ระบบแยกให้อัตโนมัติ · ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้" · ไฟล์ชนิดเดียวกันเดือนเดียวกันจะแทนที่ไฟล์เดิม · เก็บได้สูงสุด 30 ไฟล์ เกินแล้วลบไฟล์เก่าที่สุดอัตโนมัติ</small>
+        <small style={{ color: '#7A82A8' }}>ใช้ได้ทั้งไฟล์น้ำมัน และไฟล์ตารางงาน ระบบแยกให้อัตโนมัติ · ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้" · ไฟล์ชนิดเดียวกันเดือนเดียวกันจะแทนที่ไฟล์เดิม · เก็บได้สูงสุด 30 ไฟล์ เกินแล้วลบไฟล์เก่าที่สุดอัตโนมัติ</small>
         {msg && <div className={'msg ' + (msg.err ? 'err' : msg.warn ? 'warn' : 'ok')} role="status">{msg.text}</div>}
       </section>
 
@@ -71,13 +71,13 @@ export default function Database({ sources, reload, me, status, history, recheck
         {sources.map((s) => (
           <tr key={s.id}>
             <td style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>{monthLabel(s.month)}</td>
-            <td style={{ whiteSpace: 'nowrap' }}><span className="pill" style={s.kind === 'sales' ? { background: '#FFEDD5', color: '#C2410C' } : { background: '#F4F4F5', color: '#27272A' }}>{s.kind === 'sales' ? 'ยอดขาย' : 'เที่ยววิ่ง'}</span></td>
+            <td style={{ whiteSpace: 'nowrap' }}><span className="pill" style={s.kind === 'sales' ? { background: '#E6E9FB', color: '#3A46B5' } : { background: '#EEF0FB', color: '#262C5E' }}>{s.kind === 'sales' ? 'ยอดขาย' : 'เที่ยววิ่ง'}</span></td>
             <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               <a href={s.link} target="_blank" rel="noreferrer">{s.link}</a></td>
             <td>
               <span className="pill" title={s.message || ''} style={
                 s.status === 'error' ? { background: '#FEE2E2', color: '#B91C1C' }
-                  : current.some(([, c]) => c.id === s.id) ? { background: '#D1FAE5', color: '#047857' } : { background: '#F4F4F5', color: '#3F3F46' }}>
+                  : current.some(([, c]) => c.id === s.id) ? { background: '#D1FAE5', color: '#047857' } : { background: '#EEF0FB', color: '#454C7C' }}>
                 {s.status === 'error' ? 'ผิดพลาด' : s.status === 'pending' ? 'รอดึงข้อมูล' : current.some(([, c]) => c.id === s.id) ? '● ดึงอัตโนมัติ' : 'เก็บถาวร'}
               </span>
               {s.status === 'error' && <div style={{ fontSize: 12, color: '#B91C1C', marginTop: 4 }}>{s.message}</div>}
