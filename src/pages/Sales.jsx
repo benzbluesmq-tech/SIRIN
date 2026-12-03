@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import YearTarget from './YearTarget.jsx';
 import { fetchSales, fetchLeaves, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
 import { commission, salesWage } from '../lib/commission.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
@@ -43,7 +44,7 @@ function mergeJobs(list) {
   });
 }
 
-export default function Sales({ employees, months, month, setMonth, version, can }) {
+export default function Sales({ employees, months, month, setMonth, version, can, me }) {
   const money = can ? can('sales_pay') : true;
   const [sales, setSales] = useState([]);
   const [leaves, setLeaves] = useState([]);
@@ -173,6 +174,7 @@ export default function Sales({ employees, months, month, setMonth, version, can
           </tr>
         ))}
       </Table>
+      <YearTarget year={Number((month || new Date().toISOString()).slice(0, 4))} employees={employees || []} version={version} isMaster={me?.role === 'master'} />
     </>
   );
 }

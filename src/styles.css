@@ -192,3 +192,12 @@ tr.row-sel td:first-child{border-radius:12px 0 0 12px}tr.row-sel td:last-child{b
 /* ตารางเลื่อนได้: หัว/แถวรวมค้าง */
 .tbl-wrap thead th{position:sticky;top:0;z-index:2;background:#F3F5FD}
 .tbl-wrap tfoot td{position:sticky;bottom:0;z-index:2}
+
+/* หน้าแรก: วอลเปเปอร์ */
+.wallpaper{min-height:calc(100vh - 80px);display:flex;align-items:center;justify-content:center;padding:24px 8px}
+.wp-card{width:100%;max-width:620px;text-align:center;padding:44px 32px;border-radius:32px;background:#ffffff8c;border:1px solid #fff;box-shadow:0 30px 80px #3a46b52e;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);display:flex;flex-direction:column;gap:6px}
+.wp-time{margin-top:22px;font-size:64px;font-weight:700;line-height:1;color:var(--pd);letter-spacing:1px}
+.wp-date{font-size:17px;color:#5A6290}
+.wp-hi{margin-top:14px;font-weight:600;color:#3A46B5}
+.wp-card small{color:#9AA1C4;margin-top:6px}
+@media (max-width:560px){.wp-time{font-size:48px}.wp-card{padding:32px 20px}}

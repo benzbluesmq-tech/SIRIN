@@ -7,7 +7,6 @@ import { DEMO, sb, authFetch } from './supabase.js';
 
 // ส่วนที่มาสเตอร์เปิด/ปิดให้แอดมินได้
 export const PERMS = [
-  { key: 'dash', label: 'แดชบอร์ด', group: 'หน้า' },
   { key: 'sales', label: 'ยอดขาย', group: 'หน้า' },
   { key: 'drivers', label: 'คนขับ', group: 'หน้า' },
   { key: 'leave', label: 'วันทำงาน / ลา', group: 'หน้า' },

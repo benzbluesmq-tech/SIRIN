@@ -6,7 +6,7 @@ import Pay from './pages/Pay.jsx';
 import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
 import Sales from './pages/Sales.jsx';
-import Dashboard from './pages/Dashboard.jsx';
+import Home from './pages/Home.jsx';
 import { STATE, OVERALL } from './pages/Status.jsx';
 import Login from './pages/Login.jsx';
 import Users, { Account } from './pages/Users.jsx';
@@ -16,7 +16,7 @@ import { auth, can } from './lib/auth.js';
 import { Logo } from './ui.jsx';
 
 const PAGES = [
-  { id: 'dash', label: 'แดชบอร์ด', color: '#4F5FD8', icon: '📊', C: Dashboard },
+  { id: 'home', label: 'หน้าแรก', color: '#4F5FD8', icon: '🏠', C: Home, hidden: true, always: true },
   { id: 'sales', label: 'ยอดขาย', color: '#5B6BE8', icon: '💰', C: Sales },
   { id: 'drivers', label: 'คนขับ', color: '#3A8FD8', icon: '🚚', C: Drivers },
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
@@ -45,7 +45,7 @@ export default function App() {
 }
 
 function Shell({ me, setMe }) {
-  const [page, setPage] = useState('dash');
+  const [page, setPage] = useState('home');
   const [navOpen, setNavOpen] = useState(false);
   const [setOpen, setSetOpen] = useState(false);
   const go = (id) => { setPage(id); setNavOpen(false); };
@@ -119,7 +119,7 @@ function Shell({ me, setMe }) {
     if (!month && months[0]) setMonth(months[0]);
   }, [months, month]);
 
-  const allowed = (p) => (p.master ? me?.role === 'master' : can(me, p.id));
+  const allowed = (p) => (p.always ? true : p.master ? me?.role === 'master' : can(me, p.id));
   const visible = PAGES.filter((p) => !p.hidden && allowed(p));
   const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES[0];
   const logout = async () => { await logActivity('logout'); await auth.signOut(); setMe(null); };
@@ -145,10 +145,10 @@ function Shell({ me, setMe }) {
       <div className={'nav-scrim' + (navOpen ? ' on' : '')} onClick={() => setNavOpen(false)} />
       <nav className={'nav' + (navOpen ? ' open' : '')}>
         <button type="button" className="nav-toggle" aria-label="ปิดเมนู" onClick={() => setNavOpen(false)}>✕</button>
-        <div className="brand">
+        <button type="button" className="brand" onClick={() => go('home')} aria-label="กลับหน้าแรก" style={{ border: 0, background: 'none', cursor: 'pointer', textAlign: 'inherit' }}>
           <Logo onLight />
           <small>Si-Rin · ระบบจัดการดูแลภายใน</small>
-        </div>
+        </button>
         <button type="button" className="profile" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
           <span className="pf-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>
           <b>{me.login_id} <i className="dot live" style={{ margin: 0, background: '#10B981' }} /></b>
@@ -197,7 +197,7 @@ function Shell({ me, setMe }) {
             <span>ดูแบบ:</span>
             {[['master', 'มาสเตอร์'], ['admin', 'แอดมิน']].map(([r, t]) => (
               <button key={r} type="button" className={'btn' + (me.role === r ? '' : ' ghost')} style={{ minHeight: 36, padding: '0 14px', fontSize: 14, '--c': '#3A46B5' }}
-                aria-pressed={me.role === r} onClick={() => { setMe(auth.demoAs(r)); setPage('dash'); }}>{t}</button>
+                aria-pressed={me.role === r} onClick={() => { setMe(auth.demoAs(r)); setPage('home'); }}>{t}</button>
             ))}
           </div>
         )}
