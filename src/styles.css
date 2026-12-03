@@ -128,7 +128,10 @@ tr.row-in td{background:#c6f3ecb3}
 .banner .btn.ghost{background:#ffffffc7;color:var(--pd);border:1px solid #fff;box-shadow:none}
 .hero-month{background:#ffffffb8;border:1px solid #fff;border-radius:20px;padding:12px 14px;box-shadow:0 8px 20px #3a46b51f;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .dash{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
-.dash-main,.dash-side{display:flex;flex-direction:column;gap:22px;min-width:0}
+.dash-main{display:flex;flex-direction:row;flex-wrap:wrap;gap:22px;min-width:0;align-items:stretch}
+.dash-side{display:flex;flex-direction:column;gap:22px;min-width:0}
+.dash.one{grid-template-columns:1fr}
+.wg{min-width:0}
 .dash-row{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:22px;align-items:start}
 .dash-mini{display:flex;flex-direction:column;gap:22px}
 .side-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
@@ -168,3 +171,20 @@ tr.row-sel td:first-child{border-radius:12px 0 0 12px}tr.row-sel td:last-child{b
 .nav-sub{display:flex;flex-direction:column;gap:2px;margin:0 0 4px 22px;padding-left:10px;border-left:2px solid #dfe4fb}
 .nav-btn.child{min-height:42px;font-size:14px}
 .nav-btn.child .nav-ico{width:28px;height:28px;font-size:14px;border-radius:9px}
+
+/* ---------- โหมดจัดหน้า ---------- */
+.edit-panel{padding:16px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;border:2px dashed #b8c2f5}
+.edit-panel>div:first-child{flex:1 1 260px}.edit-panel b{display:block;color:var(--pd)}.edit-panel small{color:var(--mut)}
+.hidden-list{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--mut);flex:2 1 280px}
+.chip-add{border:1.5px solid #b8c2f5;background:#fff;color:var(--pd);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600}
+.chip-add:hover{background:#eef0fb}
+.btn.ghost.active{background:#2F3A9A;color:#fff;border-color:#2F3A9A}
+.wg.editing{position:relative;border-radius:24px;outline:2px dashed #8E9CF5;outline-offset:3px;cursor:grab}
+.wg.editing.dragging{opacity:.45}
+.wg.editing .wg-body{pointer-events:none;user-select:none}
+.wg-bar{position:absolute;z-index:5;top:-14px;left:12px;right:12px;display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.wg-grip{margin-right:auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#6B7BF0,#3A46B5);color:#fff;font-size:12px;font-weight:600;box-shadow:0 6px 14px #4f5fd855}
+.wg-bar button{width:32px;height:32px;border:1px solid #fff;border-radius:999px;background:#fff;color:var(--pd);font-size:13px;box-shadow:0 4px 12px #3a46b533}
+.wg-bar button:hover{background:#eef0fb}.wg-bar button.x{color:#B91C1C}.wg-bar button.x:hover{background:#fee2e2}
+.zone{min-height:90px}
+.empty-zone{flex:1 1 100%;display:flex;align-items:center;justify-content:center;min-height:90px;border:2px dashed #b8c2f5;border-radius:22px;color:var(--mut);font-size:14px}

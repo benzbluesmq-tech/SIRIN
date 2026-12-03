@@ -191,6 +191,141 @@ export default function Dashboard({ months, month, setMonth, version, employees,
   const avgDay = cur.length ? stat.queue / cur.length : 0;
   const thYear = yr + 543;
 
+  // ---------- จัดหน้า: ซ่อน / ย้ายช่อง (จำค่าไว้ในเบราว์เซอร์) ----------
+  const DEFAULT = { main: ['chart', 'sellers', 'target', 'gauge', 'year'], side: ['customers', 'plants'], hidden: [] };
+  const [layout, setLayout] = useState(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('sirin.dash.layout') || 'null');
+      const all = [...DEFAULT.main, ...DEFAULT.side];
+      if (v && all.every((k) => [...v.main, ...v.side, ...v.hidden].includes(k))) return v;
+    } catch { /* ไม่เป็นไร */ }
+    return DEFAULT;
+  });
+  const [edit, setEdit] = useState(false);
+  const [dragId, setDragId] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const save = (l) => { setLayout(l); try { localStorage.setItem('sirin.dash.layout', JSON.stringify(l)); } catch { /* ไม่เป็นไร */ } };
+  const colOf = (id) => (layout.main.includes(id) ? 'main' : layout.side.includes(id) ? 'side' : null);
+  const move = (id, dir) => { // ขึ้น/ลงในคอลัมน์เดิม
+    const c = colOf(id); if (!c) return;
+    const a = [...layout[c]]; const i = a.indexOf(id); const j = i + dir;
+    if (j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j], a[i]]; save({ ...layout, [c]: a });
+  };
+  const swapCol = (id) => { const c = colOf(id); if (!c) return; const o = c === 'main' ? 'side' : 'main'; save({ ...layout, [c]: layout[c].filter((x) => x !== id), [o]: [...layout[o], id] }); };
+  const hide = (id) => save({ main: layout.main.filter((x) => x !== id), side: layout.side.filter((x) => x !== id), hidden: [...layout.hidden, id] });
+  const show = (id) => save({ ...layout, hidden: layout.hidden.filter((x) => x !== id), main: [...layout.main, id] });
+  const drop = (target, col) => { // ลากไปวางก่อน target (หรือท้ายคอลัมน์)
+    if (!dragId || dragId === target) return;
+    const strip = (a) => a.filter((x) => x !== dragId);
+    const l = { main: strip(layout.main), side: strip(layout.side), hidden: layout.hidden };
+    const arr = l[col]; const at = target ? arr.indexOf(target) : -1;
+    arr.splice(at < 0 ? arr.length : at, 0, dragId); save(l); setDragId(null);
+  };
+
+  const W = {
+    chart: { title: 'กราฟยอดคิวรายวัน', basis: '100%', node: (
+      <section className="card" style={{ padding: 22 }}>
+        <div className="side-head"><div><h2>ยอดคิวรายวัน</h2><small>{monthLabel(month)} เทียบเดือนก่อน · แตะแท่งเพื่อดูรายละเอียด</small></div></div>
+        <DayChart month={month} cur={cur} prev={prev} />
+      </section>) },
+    sellers: { title: 'ตารางยอดขายรายเซลล์', basis: '100%', node: (
+      <section className="card" style={{ padding: 22, minWidth: 0 }}>
+        <div className="side-head" style={{ flexWrap: 'wrap' }}>
+          <div><h2>ยอดขายรายเซลล์</h2><small>{monthLabel(month)} · แตะแถวเพื่อดูกราฟรายวัน</small></div>
+          <div className="chips"><span>เรียงตาม:</span>
+            {[['queue', 'คิว'], ['total', 'ยอดเงิน']].map(([k, t]) => (
+              <button key={k} type="button" className={sellSort === k ? 'on' : ''} onClick={() => setSellSort(k)}>{t}</button>
+            ))}
+          </div>
+        </div>
+        <div className="tbl-wrap">
+          <table className="plain">
+            <thead><tr><th>ที่</th><th>เซลล์</th><th>งาน</th><th>คิว</th><th>ยอดเงิน</th><th>สัดส่วน</th><th>กราฟรายวัน</th></tr></thead>
+            <tbody>
+              {sellers.map((s, i) => (
+                <tr key={s.name} className={chosen?.name === s.name ? 'row-sel' : ''} onClick={() => setSel(s.name)} style={{ cursor: 'pointer' }}>
+                  <td>{String(i + 1).padStart(2, '0')}</td>
+                  <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{s.name}</td>
+                  <td>{s.jobs}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{q(s.queue)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{baht(s.total)} ฿</td>
+                  <td><span className="pill" style={{ background: chosen?.name === s.name ? '#ffffff33' : '#E6E9FB', color: chosen?.name === s.name ? '#fff' : '#3A46B5' }}>{pct(s.queue)}%</span></td>
+                  <td><Spark data={s.days} color={chosen?.name === s.name ? '#fff' : '#10B981'} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>) },
+    target: { title: 'วงแหวนเป้าประจำปี', basis: '260px', node: (
+      <section className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14, height: '100%' }}>
+        {[['เป้าจำนวนคิว', year.queue, tq, 'คิว', q, THIS], ['เป้ายอดเงิน', year.amount, ta, '฿', baht, '#2BB8BE']].map(([label, done, goal, unit, fmt, col]) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Ring pct={goal ? (done / goal) * 100 : 0} color={col} />
+            <div style={{ minWidth: 0 }}>
+              <b style={{ fontSize: 22, color: '#252B5C' }}>{goal ? `${((done / goal) * 100).toLocaleString('th-TH', { maximumFractionDigits: 1 })}%` : '—'}</b>
+              <small style={{ display: 'block', color: '#7A82A8', fontSize: 12 }}>{label} ปี {thYear}</small>
+              <small style={{ display: 'block', color: '#9AA1C4', fontSize: 11 }}>{fmt(done)} / {goal ? fmt(goal) : 'ยังไม่ตั้งเป้า'} {unit}</small>
+            </div>
+          </div>
+        ))}
+      </section>) },
+    gauge: { title: 'เกจคิวเดือนนี้', basis: '260px', node: (
+      <section className="card" style={{ padding: '14px 18px 16px', textAlign: 'center', height: '100%' }}>
+        <Gauge value={stat.queue} max={monthGoal || Math.ceil((prev.reduce((a, v) => a + v, 0) || stat.queue) * 1.25)} />
+        <span className="pill" style={{ background: 'linear-gradient(135deg,#7B8AF0,#4F5FD8)', color: '#fff', padding: '5px 14px' }}>เฉลี่ย {q(avgDay)} คิว/วัน</span>
+        <small style={{ display: 'block', color: '#9AA1C4', marginTop: 6 }}>{monthGoal ? `เป้าเฉลี่ยเดือนละ ${q(monthGoal)} คิว` : 'ยังไม่ตั้งเป้าประจำปี'}</small>
+      </section>) },
+    year: { title: 'เป้ายอดขายประจำปี + สัดส่วนเซลล์', basis: '100%', node: (
+      <YearTarget year={yr} employees={employees || []} version={version} isMaster={me?.role === 'master'} />) },
+    customers: { title: 'ลูกค้าสูงสุด', basis: '100%', node: (
+      <ListCard title="ลูกค้าสูงสุด" sub="10 อันดับแรก" search={cq} setSearch={setCq}
+        head={<select className="mini-sel" value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="เรียงตาม"><option value="queue">จำนวนคิว</option><option value="total">ยอดเงิน</option></select>}
+        empty={!top.length && <div className="empty-s">ไม่พบลูกค้า</div>}>
+        {top.map((c, i) => (
+          <Item key={c.name} icon={i + 1} color={i === 0 ? '#4F5FD8' : i < 3 ? '#5CD1CF' : '#9AA7F5'} title={c.name}
+            sub={`${c.jobs} งาน · แพล้น 1: ${q(c.p1)} · แพล้น 2: ${q(c.p2)}`} value={sortBy === 'queue' ? `${q(c.queue)} คิว` : `${baht(c.total)} ฿`} valueSub={sortBy === 'queue' ? `${baht(c.total)} ฿` : `${q(c.queue)} คิว`} />
+        ))}
+      </ListCard>) },
+    plants: { title: 'หน้างานแยกแพล้น', basis: '100%', node: (
+      <ListCard title="หน้างานแยกแพล้น" sub={`แพล้น 1 ${q(stat.plant[1].queue)} คิว · แพล้น 2 ${q(stat.plant[2].queue)} คิว`}
+        head={<span aria-hidden="true" style={{ color: '#7A82A8', fontSize: 20, letterSpacing: 2 }}>···</span>}>
+        <div className="tabs">
+          {[['all', 'ทั้งหมด'], [1, 'แพล้น 1'], [2, 'แพล้น 2']].map(([k, t]) => (
+            <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>
+          ))}
+        </div>
+        {siteList.map((s, i) => (
+          <Item key={`${s.plant}-${s.name}`} icon={i + 1} color={PLANT_COLOR[s.plant]} title={s.name}
+            sub={`${s.jobs} งาน · แพล้น ${s.plant}`} value={`${q(s.queue)} คิว`} valueSub={`${pct(s.queue)}%`} />
+        ))}
+      </ListCard>) }
+  };
+
+  const wrap = (id) => {
+    const w = W[id]; if (!w) return null;
+    if (!edit) return <div key={id} className="wg" style={{ flex: `1 1 ${w.basis}`, minWidth: 0 }}>{w.node}</div>;
+    const col = colOf(id);
+    return (
+      <div key={id} className={'wg editing' + (dragId === id ? ' dragging' : '')} style={{ flex: `1 1 ${w.basis}`, minWidth: 0 }}
+        draggable onDragStart={(e) => { setDragId(id); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id); } catch { /* ไม่เป็นไร */ } }}
+        onDragEnd={() => setDragId(null)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); drop(id, col); }}>
+        <div className="wg-bar" role="toolbar" aria-label={`จัดการช่อง ${w.title}`}>
+          <span className="wg-grip" title="ลากเพื่อย้าย">⠿ {w.title}</span>
+          <button type="button" onClick={() => move(id, -1)} aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น">▲</button>
+          <button type="button" onClick={() => move(id, 1)} aria-label="เลื่อนลง" title="เลื่อนลง">▼</button>
+          <button type="button" onClick={() => swapCol(id)} aria-label="ย้ายไปอีกฝั่ง" title="ย้ายไปอีกฝั่ง">⇄</button>
+          <button type="button" className="x" onClick={() => hide(id)} aria-label="ซ่อนช่องนี้" title="ซ่อนช่องนี้">✕</button>
+        </div>
+        <div className="wg-body">{w.node}</div>
+      </div>
+    );
+  };
+
+  const summary = () => `เลย์เอาต์แดชบอร์ด\nคอลัมน์ซ้าย (ใหญ่): ${layout.main.map((k) => W[k].title).join(' → ') || '-'}\nคอลัมน์ขวา: ${layout.side.map((k) => W[k].title).join(' → ') || '-'}\nซ่อน: ${layout.hidden.map((k) => W[k].title).join(', ') || '-'}`;
+  const copy = async () => { try { await navigator.clipboard.writeText(summary()); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { window.prompt('คัดลอกข้อความนี้', summary()); } };
+
   return (
     <>
       <header className="banner hero">
@@ -201,6 +336,7 @@ export default function Dashboard({ months, month, setMonth, version, employees,
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
             {(!canGo || canGo('sales')) && <button type="button" className="btn" onClick={() => goTo?.('sales')}>ดูยอดขาย</button>}
             {(!canGo || canGo('pay')) && <button type="button" className="btn ghost" onClick={() => goTo?.('pay')}>ค่าเที่ยว &amp; ค่าจ้าง</button>}
+            <button type="button" className={'btn ghost' + (edit ? ' active' : '')} aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? '✓ เสร็จสิ้นการจัดหน้า' : '✏️ จัดหน้า'}</button>
           </div>
         </div>
         <div className="stats" style={{ flex: '0 1 300px', flexDirection: 'column', alignItems: 'stretch' }}>
@@ -208,97 +344,40 @@ export default function Dashboard({ months, month, setMonth, version, employees,
         </div>
       </header>
 
+      {edit && (
+        <section className="card edit-panel" role="region" aria-label="จัดหน้าแดชบอร์ด">
+          <div>
+            <b>โหมดจัดหน้า</b>
+            <small>ลากช่องไปวาง หรือใช้ปุ่ม ▲ ▼ ⇄ · กด ✕ เพื่อซ่อน · จำค่าไว้ในเบราว์เซอร์นี้</small>
+          </div>
+          <div className="hidden-list">
+            {layout.hidden.length ? (<><span>ช่องที่ซ่อน:</span>{layout.hidden.map((k) => <button key={k} type="button" className="chip-add" onClick={() => show(k)}>＋ {W[k].title}</button>)}</>) : <span>ยังไม่ได้ซ่อนช่องใด</span>}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn ghost" style={{ minHeight: 38, padding: '0 16px' }} onClick={() => save(DEFAULT)}>รีเซ็ต</button>
+            <button type="button" className="btn ghost" style={{ minHeight: 38, padding: '0 16px' }} onClick={copy}>{copied ? 'คัดลอกแล้ว ✓' : 'คัดลอกสรุปเลย์เอาต์'}</button>
+          </div>
+        </section>
+      )}
+
       {!loading && !sales.length ? (
         <div className="card" style={{ padding: 32, textAlign: 'center', color: '#7A82A8' }}>
           ยังไม่มีข้อมูลยอดขายเดือนนี้ · เพิ่มไฟล์ตารางงานในหน้า Data
         </div>
       ) : (
-        <div className="dash">
-          <div className="dash-main">
-            <section className="card" style={{ padding: 22 }}>
-              <div className="side-head"><div><h2>ยอดคิวรายวัน</h2><small>{monthLabel(month)} เทียบเดือนก่อน · แตะแท่งเพื่อดูรายละเอียด</small></div></div>
-              <DayChart month={month} cur={cur} prev={prev} />
-            </section>
-
-            <div className="dash-row">
-              <section className="card" style={{ padding: 22, minWidth: 0 }}>
-                <div className="side-head" style={{ flexWrap: 'wrap' }}>
-                  <div><h2>ยอดขายรายเซลล์</h2><small>{monthLabel(month)} · แตะแถวเพื่อดูกราฟรายวัน</small></div>
-                  <div className="chips"><span>เรียงตาม:</span>
-                    {[['queue', 'คิว'], ['total', 'ยอดเงิน']].map(([k, t]) => (
-                      <button key={k} type="button" className={sellSort === k ? 'on' : ''} onClick={() => setSellSort(k)}>{t}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="tbl-wrap">
-                  <table className="plain">
-                    <thead><tr><th>ที่</th><th>เซลล์</th><th>งาน</th><th>คิว</th><th>ยอดเงิน</th><th>สัดส่วน</th><th>กราฟรายวัน</th></tr></thead>
-                    <tbody>
-                      {sellers.map((s, i) => (
-                        <tr key={s.name} className={chosen?.name === s.name ? 'row-sel' : ''} onClick={() => setSel(s.name)} style={{ cursor: 'pointer' }}>
-                          <td>{String(i + 1).padStart(2, '0')}</td>
-                          <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{s.name}</td>
-                          <td>{s.jobs}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{q(s.queue)}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{baht(s.total)} ฿</td>
-                          <td><span className="pill" style={{ background: chosen?.name === s.name ? '#ffffff33' : '#E6E9FB', color: chosen?.name === s.name ? '#fff' : '#3A46B5' }}>{pct(s.queue)}%</span></td>
-                          <td><Spark data={s.days} color={chosen?.name === s.name ? '#fff' : '#10B981'} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <div className="dash-mini">
-                <section className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {[['เป้าจำนวนคิว', year.queue, tq, 'คิว', q, THIS], ['เป้ายอดเงิน', year.amount, ta, '฿', baht, '#2BB8BE']].map(([label, done, goal, unit, fmt, col]) => (
-                    <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <Ring pct={goal ? (done / goal) * 100 : 0} color={col} />
-                      <div style={{ minWidth: 0 }}>
-                        <b style={{ fontSize: 22, color: '#252B5C' }}>{goal ? `${((done / goal) * 100).toLocaleString('th-TH', { maximumFractionDigits: 1 })}%` : '—'}</b>
-                        <small style={{ display: 'block', color: '#7A82A8', fontSize: 12 }}>{label} ปี {thYear}</small>
-                        <small style={{ display: 'block', color: '#9AA1C4', fontSize: 11 }}>{fmt(done)} / {goal ? fmt(goal) : 'ยังไม่ตั้งเป้า'} {unit}</small>
-                      </div>
-                    </div>
-                  ))}
-                </section>
-                <section className="card" style={{ padding: '14px 18px 16px', textAlign: 'center' }}>
-                  <Gauge value={stat.queue} max={monthGoal || Math.ceil((prev.reduce((a, v) => a + v, 0) || stat.queue) * 1.25)} />
-                  <span className="pill" style={{ background: 'linear-gradient(135deg,#7B8AF0,#4F5FD8)', color: '#fff', padding: '5px 14px' }}>เฉลี่ย {q(avgDay)} คิว/วัน</span>
-                  <small style={{ display: 'block', color: '#9AA1C4', marginTop: 6 }}>{monthGoal ? `เป้าเฉลี่ยเดือนละ ${q(monthGoal)} คิว` : 'ยังไม่ตั้งเป้าประจำปี'}</small>
-                </section>
-              </div>
-            </div>
+        <div className={'dash' + (layout.side.length ? '' : ' one')}>
+          <div className={'dash-main' + (edit ? ' zone' : '')} onDragOver={(e) => edit && e.preventDefault()} onDrop={() => edit && drop(null, 'main')}>
+            {layout.main.map(wrap)}
+            {edit && !layout.main.length && <div className="empty-zone">ลากช่องมาวางที่นี่</div>}
           </div>
-
-          <aside className="dash-side">
-            <ListCard title="ลูกค้าสูงสุด" sub="10 อันดับแรก" search={cq} setSearch={setCq}
-              head={<select className="mini-sel" value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="เรียงตาม"><option value="queue">จำนวนคิว</option><option value="total">ยอดเงิน</option></select>}
-              empty={!top.length && <div className="empty-s">ไม่พบลูกค้า</div>}>
-              {top.map((c, i) => (
-                <Item key={c.name} icon={i + 1} color={i === 0 ? '#4F5FD8' : i < 3 ? '#5CD1CF' : '#9AA7F5'} title={c.name}
-                  sub={`${c.jobs} งาน · แพล้น 1: ${q(c.p1)} · แพล้น 2: ${q(c.p2)}`} value={sortBy === 'queue' ? `${q(c.queue)} คิว` : `${baht(c.total)} ฿`} valueSub={sortBy === 'queue' ? `${baht(c.total)} ฿` : `${q(c.queue)} คิว`} />
-              ))}
-            </ListCard>
-
-            <ListCard title="หน้างานแยกแพล้น" sub={`แพล้น 1 ${q(stat.plant[1].queue)} คิว · แพล้น 2 ${q(stat.plant[2].queue)} คิว`}
-              head={<span aria-hidden="true" style={{ color: '#7A82A8', fontSize: 20, letterSpacing: 2 }}>···</span>}>
-              <div className="tabs">
-                {[['all', 'ทั้งหมด'], [1, 'แพล้น 1'], [2, 'แพล้น 2']].map(([k, t]) => (
-                  <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>
-                ))}
-              </div>
-              {siteList.map((s, i) => (
-                <Item key={`${s.plant}-${s.name}`} icon={i + 1} color={PLANT_COLOR[s.plant]} title={s.name}
-                  sub={`${s.jobs} งาน · แพล้น ${s.plant}`} value={`${q(s.queue)} คิว`} valueSub={`${pct(s.queue)}%`} />
-              ))}
-            </ListCard>
-          </aside>
+          {(layout.side.length > 0 || edit) && (
+            <aside className={'dash-side' + (edit ? ' zone' : '')} onDragOver={(e) => edit && e.preventDefault()} onDrop={() => edit && drop(null, 'side')}>
+              {layout.side.map(wrap)}
+              {edit && !layout.side.length && <div className="empty-zone">ลากช่องมาวางที่นี่</div>}
+            </aside>
+          )}
         </div>
       )}
-
-      <YearTarget year={yr} employees={employees || []} version={version} isMaster={me?.role === 'master'} />
     </>
   );
 }
