@@ -1,20 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Logo } from '../ui.jsx';
+import { Logo, AddIcon, shrinkImage } from '../ui.jsx';
 
 const KEY = 'sirin.home.wallpaper';
-// ย่อรูปก่อนเก็บ (กว้างสุด 1920px) เพื่อไม่ให้เกินพื้นที่เบราว์เซอร์
-const shrink = (file) => new Promise((ok, bad) => {
-  const img = new Image();
-  img.onload = () => {
-    const k = Math.min(1, 1920 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg', 0.85));
-  };
-  img.onerror = () => bad(new Error('เปิดรูปไม่ได้'));
-  img.src = URL.createObjectURL(file);
-});
 
 // หน้าแรกหลังล็อกอิน: เลเยอร์หลัง = รูปพื้นหลัง · เลเยอร์หน้า = การ์ดเบลอ
 export default function Home({ me }) {
@@ -27,7 +14,7 @@ export default function Home({ me }) {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
     setErr('');
     try {
-      const url = await shrink(f); setBg(url);
+      const url = await shrinkImage(f); setBg(url);
       try { localStorage.setItem(KEY, url); } catch { setErr('รูปใหญ่เกินไป ใช้ได้เฉพาะรอบนี้ (ไม่ถูกจำไว้)'); }
     } catch (x) { setErr(x.message); }
   };
@@ -45,8 +32,8 @@ export default function Home({ me }) {
       </div>
       <div className="wp-tools">
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
-        <button type="button" className="wp-btn" onClick={() => file.current?.click()}>🖼️ {bg ? 'เปลี่ยนรูปพื้นหลัง' : 'ใส่รูปพื้นหลัง'}</button>
-        {bg && <button type="button" className="wp-btn" onClick={clear}>ลบรูป</button>}
+        <button type="button" className="add-btn" onClick={() => file.current?.click()} aria-label={bg ? 'เปลี่ยนรูปพื้นหลัง' : 'ใส่รูปพื้นหลัง'} title={bg ? 'เปลี่ยนรูปพื้นหลัง' : 'ใส่รูปพื้นหลัง'}><AddIcon size={46} /></button>
+        {bg && <button type="button" className="add-btn sm" onClick={clear} aria-label="ลบรูปพื้นหลัง" title="ลบรูปพื้นหลัง">✕</button>}
       </div>
       {err && <div className="msg err wp-err" role="alert">{err}</div>}
     </section>

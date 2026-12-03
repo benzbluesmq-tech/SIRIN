@@ -79,3 +79,37 @@ export const Icons = {
   chart: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   db: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="1" /><circle cx="8" cy="12" r="1" /><circle cx="8" cy="18" r="1" /></svg>
 };
+
+// ไอคอน "เพิ่ม/เปลี่ยนรูป": วงแหวนไล่สีม่วงเว้นช่อง + เครื่องหมายบวกสีชมพู
+let gid = 0;
+export function AddIcon({ size = 44 }) {
+  const [id] = useState(() => `addg${++gid}`);
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8A6BC2" /><stop offset="1" stopColor="#6E63B8" /></linearGradient></defs>
+      <g transform="rotate(-128 50 50)" fill="none" stroke={`url(#${id})`} strokeWidth="7.5" strokeLinecap="round">
+        <circle cx="50" cy="50" r="38" strokeDasharray="4 13 198 23.8" />
+      </g>
+      <path d="M50 35v30M35 50h30" stroke="#D66BA6" strokeWidth="7.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// ย่อรูปจากเครื่อง (ด้านยาวสุด max px) แล้วคืนเป็น data URL
+export const shrinkImage = (file, max = 1920, square = false) => new Promise((ok, bad) => {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    if (square) { // ตัดกลางเป็นสี่เหลี่ยมจัตุรัสสำหรับรูปโปรไฟล์
+      const s = Math.min(img.width, img.height); c.width = c.height = Math.min(max, s);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, c.width, c.height);
+    } else {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    }
+    URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg', 0.85));
+  };
+  img.onerror = () => bad(new Error('เปิดรูปไม่ได้'));
+  img.src = URL.createObjectURL(file);
+});

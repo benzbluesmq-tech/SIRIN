@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sb, configured, runSync, timeLabel, DEMO, fetchStatus, fetchEmployees } from './lib/supabase.js';
 import Drivers from './pages/Drivers.jsx';
 import Leave from './pages/Leave.jsx';
@@ -13,7 +13,7 @@ import Users, { Account } from './pages/Users.jsx';
 import Activity from './pages/Activity.jsx';
 import { logActivity } from './lib/activity.js';
 import { auth, can } from './lib/auth.js';
-import { Logo } from './ui.jsx';
+import { Logo, AddIcon, shrinkImage } from './ui.jsx';
 
 const PAGES = [
   { id: 'home', label: 'หน้าแรก', color: '#4F5FD8', icon: '🏠', C: Home, hidden: true, always: true },
@@ -47,6 +47,12 @@ export default function App() {
 function Shell({ me, setMe }) {
   const [page, setPage] = useState('home');
   const [navOpen, setNavOpen] = useState(false);
+  // รูปโปรไฟล์: เก็บในเบราว์เซอร์แยกตามไอดีผู้ใช้
+  const avKey = `sirin.avatar.${me.login_id}`;
+  const [avatar, setAvatar] = useState(() => { try { return localStorage.getItem(avKey) || ''; } catch { return ''; } });
+  const avFile = useRef(null);
+  const saveAvatar = (url) => { setAvatar(url); try { url ? localStorage.setItem(avKey, url) : localStorage.removeItem(avKey); } catch { /* ไม่เป็นไร */ } };
+  const pickAvatar = async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) saveAvatar(await shrinkImage(f, 256, true).catch(() => avatar)); };
   const [setOpen, setSetOpen] = useState(false);
   const go = (id) => { setPage(id); setNavOpen(false); };
   const [employees, setEmployees] = useState([]);
@@ -149,11 +155,18 @@ function Shell({ me, setMe }) {
           <Logo onLight />
           <small>Si-Rin · ระบบจัดการดูแลภายใน</small>
         </button>
-        <button type="button" className="profile" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
-          <span className="pf-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>
-          <b>{me.login_id} <i className="dot live" style={{ margin: 0, background: '#10B981' }} /></b>
-          <small>Status : {me.role === 'master' ? 'Master' : 'Admin'}</small>
-        </button>
+        <div className="profile">
+          <div className="pf-wrap">
+            <span className="pf-av" aria-hidden="true">{avatar ? <img src={avatar} alt="" /> : me.login_id.slice(0, 1)}</span>
+            <input ref={avFile} type="file" accept="image/*" hidden onChange={pickAvatar} />
+            <button type="button" className="pf-add" onClick={() => avFile.current?.click()} aria-label="เปลี่ยนรูปโปรไฟล์" title="เปลี่ยนรูปโปรไฟล์"><AddIcon size={30} /></button>
+          </div>
+          <button type="button" className="pf-name" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
+            <b>{me.login_id} <i className="dot live" style={{ margin: 0, background: '#10B981' }} /></b>
+            <small>Status : {me.role === 'master' ? 'Master' : 'Admin'}</small>
+          </button>
+          {avatar && <button type="button" className="link" style={{ fontSize: 12 }} onClick={() => saveAvatar('')}>ลบรูปโปรไฟล์</button>}
+        </div>
         {visible.filter((p) => !p.group).map((p) => (
           <button key={p.id} type="button" className={'nav-btn' + (cur.id === p.id ? ' on' : '')}
             style={{ '--c': p.color }} onClick={() => go(p.id)}>
