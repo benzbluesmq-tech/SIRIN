@@ -39,7 +39,7 @@ export default function Database({ sources, reload, me, status, history, recheck
 
   return (
     <>
-      <Banner kicker="เชื่อมต่อ Google Sheet รายเดือน" title="ฐานข้อมูล"
+      <Banner kicker="เชื่อมต่อ Google Sheet รายเดือน" title="Data"
         stats={[['ไฟล์ที่เก็บ', `${sources.length} / 30`], ['เดือนปัจจุบัน', monthLabel(latest?.month)], ['ดึงล่าสุด', timeLabel(latest?.last_synced)]]} />
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #A1A1AA' }}>
         <label htmlFor="sheet-link" style={{ fontSize: 18, fontWeight: 600, color: '#3F3F46' }}>เพิ่มไฟล์เดือนใหม่</label>

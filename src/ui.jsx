@@ -1,5 +1,5 @@
 import { monthLabel } from './lib/supabase.js';
-import logoImg from './assets/logo.jpg';
+import logoImg from './assets/logo.png';
 
 // โลโก้ สิระชัยกรุ๊ป
 export function Logo({ style }) {

@@ -76,7 +76,7 @@ export default function Dashboard({ months, month, setMonth, version, employees,
 
       {!loading && !sales.length ? (
         <div className="card" style={{ padding: 32, textAlign: 'center', color: '#71717A' }}>
-          ยังไม่มีข้อมูลยอดขายเดือนนี้ · เพิ่มไฟล์ตารางงานในหน้าฐานข้อมูล
+          ยังไม่มีข้อมูลยอดขายเดือนนี้ · เพิ่มไฟล์ตารางงานในหน้า Data
         </div>
       ) : (
         <>

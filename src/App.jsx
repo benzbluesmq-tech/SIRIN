@@ -22,7 +22,7 @@ const PAGES = [
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#C2410C', icon: '📅', C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#F97316', icon: '💵', C: Pay },
   { id: 'emp', label: 'พนักงาน', color: '#27272A', icon: '👥', C: Employees },
-  { id: 'db', label: 'ฐานข้อมูล & สถานะระบบ', color: '#18181B', icon: '🗄️', C: Database },
+  { id: 'db', label: 'Data', color: '#18181B', icon: '🗄️', C: Database },
   { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#18181B', icon: '🔐', C: Users, master: true },
   { id: 'activity', label: 'ประวัติการใช้งาน', color: '#27272A', icon: '📜', C: Activity, master: true },
   { id: 'account', label: 'บัญชีของฉัน', color: '#27272A', icon: '👤', C: Account, hidden: true, master: true }
