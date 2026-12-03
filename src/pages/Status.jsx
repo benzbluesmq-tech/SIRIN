@@ -1,5 +1,4 @@
 import { monthLabel, timeLabel } from '../lib/supabase.js';
-import { Banner } from '../ui.jsx';
 
 export const STATE = {
   ok: { color: '#10B981', bg: '#D1FAE5', text: '#065F46', label: 'ปกติ' },
@@ -40,15 +39,14 @@ function Item({ title, desc, state, rows, message }) {
 }
 
 export default function Status({ status, history, recheck, checking }) {
-  if (!status) return <Banner kicker="ตรวจสอบอัตโนมัติทุก 1 นาที" title="สถานะระบบ" stats={[['สถานะ', 'กำลังเช็ก…']]} />;
+  if (!status) return <section className="card" style={{ padding: 20 }}><b>สถานะระบบ</b> · กำลังเช็ก…</section>;
   const o = STATE[status.overall] || STATE.down;
   const [head, detail] = OVERALL[status.overall] || OVERALL.down;
   const max = Math.max(500, ...history.map((h) => h.ms));
 
   return (
     <>
-      <Banner kicker="ตรวจสอบอัตโนมัติทุก 1 นาที" title="สถานะระบบ"
-        stats={[['สถานะรวม', o.label], ['ความเร็ว', `${status.roundtrip ?? '—'} ms`], ['เช็กล่าสุด', timeLabel(status.checked_at)]]} />
+      <h2 style={{ margin: '8px 4px 0', fontSize: 20, color: '#27272A' }}>📡 สถานะระบบ <small style={{ fontSize: 13, fontWeight: 400, color: '#71717A' }}>· เห็นเฉพาะมาสเตอร์ · ตรวจอัตโนมัติทุก 1 นาที · เช็กล่าสุด {timeLabel(status.checked_at)} · {status.roundtrip ?? '—'} ms</small></h2>
 
       <section style={{ background: o.bg, border: `2px solid ${o.color}`, borderRadius: 18, padding: '18px 22px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
         <i className={'dot' + (status.overall === 'ok' ? ' live' : '')} style={{ width: 14, height: 14, background: o.color, margin: 0 }} />

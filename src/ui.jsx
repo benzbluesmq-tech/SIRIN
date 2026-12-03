@@ -1,4 +1,10 @@
 import { monthLabel } from './lib/supabase.js';
+import logoImg from './assets/logo.jpg';
+
+// โลโก้ สิระชัยกรุ๊ป
+export function Logo({ style }) {
+  return <img className="logo-img" src={logoImg} alt="สิระชัยกรุ๊ป SRC Sirachai-Group" style={style} />;
+}
 
 export function Banner({ kicker, title, stats }) {
   return (

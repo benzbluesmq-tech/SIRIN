@@ -7,12 +7,13 @@ import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
 import Sales from './pages/Sales.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import Status, { STATE, OVERALL } from './pages/Status.jsx';
+import { STATE, OVERALL } from './pages/Status.jsx';
 import Login from './pages/Login.jsx';
 import Users, { Account } from './pages/Users.jsx';
 import Activity from './pages/Activity.jsx';
 import { logActivity } from './lib/activity.js';
 import { auth, can } from './lib/auth.js';
+import { Logo } from './ui.jsx';
 
 const PAGES = [
   { id: 'dash', label: 'แดชบอร์ด', color: '#F97316', icon: '📊', C: Dashboard },
@@ -21,8 +22,7 @@ const PAGES = [
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#C2410C', icon: '📅', C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#F97316', icon: '💵', C: Pay },
   { id: 'emp', label: 'พนักงาน', color: '#27272A', icon: '👥', C: Employees },
-  { id: 'db', label: 'ฐานข้อมูล', color: '#18181B', icon: '🗄️', C: Database },
-  { id: 'status', label: 'สถานะระบบ', color: '#EA580C', icon: '📡', C: Status },
+  { id: 'db', label: 'ฐานข้อมูล & สถานะระบบ', color: '#18181B', icon: '🗄️', C: Database },
   { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#18181B', icon: '🔐', C: Users, master: true },
   { id: 'activity', label: 'ประวัติการใช้งาน', color: '#27272A', icon: '📜', C: Activity, master: true },
   { id: 'account', label: 'บัญชีของฉัน', color: '#27272A', icon: '👤', C: Account, hidden: true, master: true }
@@ -63,6 +63,7 @@ function Shell({ me, setMe }) {
       setMe(null);
       return;
     }
+    if (me?.role !== 'master') return; // สถานะระบบ: มาสเตอร์เท่านั้น
     setChecking(true);
     const s = await fetchStatus();
     setStatus(s);
@@ -119,7 +120,7 @@ function Shell({ me, setMe }) {
 
   const allowed = (p) => (p.master ? me?.role === 'master' : can(me, p.id));
   const visible = PAGES.filter((p) => !p.hidden && allowed(p));
-  const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES.find((p) => p.id === 'status');
+  const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES[0];
   const logout = async () => { await logActivity('logout'); await auth.signOut(); setMe(null); };
   const latest = sources[0];
   const idx = visible.findIndex((p) => p.id === cur.id);
@@ -144,7 +145,7 @@ function Shell({ me, setMe }) {
       <nav className={'nav' + (navOpen ? ' open' : '')}>
         <button type="button" className="nav-toggle" aria-label="ปิดเมนู" onClick={() => setNavOpen(false)}>✕</button>
         <div className="brand">
-          <div className="logo">S</div>
+          <Logo />
           <div><b>Si-Rin</b><small>ระบบจัดการดูแลภายใน</small></div>
         </div>
         {visible.map((p) => (
@@ -153,10 +154,12 @@ function Shell({ me, setMe }) {
             <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
           </button>
         ))}
-        <button type="button" className="conn" onClick={() => go('status')} aria-label="ดูสถานะระบบ">
-          <span><i className={'dot' + (status?.overall === 'ok' ? ' live' : '')} style={{ background: STATE[status?.overall]?.color || '#94A3B8' }} />{status ? OVERALL[status.overall]?.[0] : 'กำลังเช็กระบบ…'}</span>
-          <small>ดึงข้อมูลล่าสุด: {timeLabel(latest?.last_synced)}</small>
-        </button>
+        {me.role === 'master' ? (
+          <button type="button" className="conn" onClick={() => go('db')} aria-label="ดูสถานะระบบ">
+            <span><i className={'dot' + (status?.overall === 'ok' ? ' live' : '')} style={{ background: STATE[status?.overall]?.color || '#94A3B8' }} />{status ? OVERALL[status.overall]?.[0] : 'กำลังเช็กระบบ…'}</span>
+            <small>ดึงข้อมูลล่าสุด: {timeLabel(latest?.last_synced)}</small>
+          </button>
+        ) : <div style={{ marginTop: 'auto' }} />}
         <div className="me">
           <button type="button" className="me-id" disabled={me.role !== 'master'} onClick={() => go('account')} aria-label="บัญชีของฉัน">
             <span className="me-av" aria-hidden="true">{me.login_id.slice(0, 1)}</span>

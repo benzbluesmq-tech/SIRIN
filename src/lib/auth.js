@@ -14,7 +14,6 @@ export const PERMS = [
   { key: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', group: 'หน้า', money: true },
   { key: 'emp', label: 'พนักงาน', group: 'หน้า' },
   { key: 'db', label: 'ฐานข้อมูล', group: 'หน้า' },
-  { key: 'status', label: 'สถานะระบบ', group: 'หน้า' },
   { key: 'emp_wage', label: 'ค่าแรง / ค่าเที่ยว / เงินเดือน ในหน้าพนักงาน', group: 'ข้อมูลค่าจ้าง', money: true },
   { key: 'sales_pay', label: 'ค่าคอม / เงินเดือน ในหน้ายอดขาย', group: 'ข้อมูลค่าจ้าง', money: true }
 ];

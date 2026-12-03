@@ -1,3 +1,4 @@
+import { Logo } from '../ui.jsx';
 import { useState } from 'react';
 import { auth } from '../lib/auth.js';
 import { DEMO } from '../lib/supabase.js';
@@ -34,8 +35,8 @@ export default function Login({ onDone, start = 'id' }) {
   return (
     <div style={{ minHeight: '100vh', background: 'radial-gradient(circle at 20% 10%, #431407, #0C0A09 55%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, '--c': '#F97316' }}>
       <form onSubmit={submit} style={box}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className="logo">S</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <Logo style={{ width: '100%', maxWidth: 260, boxShadow: 'none', border: 'none', background: 'none', padding: 0 }} />
           <div><b style={{ fontSize: 20 }}>Si-Rin</b><div style={{ fontSize: 13, color: '#71717A' }}>ระบบจัดการดูแลภายใน</div></div>
         </div>
 

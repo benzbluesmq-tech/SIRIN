@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { sb, runSync, monthLabel, timeLabel, DEMO } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
 import { Banner, Table } from '../ui.jsx';
+import Status from './Status.jsx';
 
-export default function Database({ sources, reload }) {
+export default function Database({ sources, reload, me, status, history, recheck, checking }) {
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -91,6 +92,8 @@ export default function Database({ sources, reload }) {
           </tr>
         ))}
       </Table>
+
+      {me?.role === 'master' && <Status status={status} history={history} recheck={recheck} checking={checking} />}
     </>
   );
 }
