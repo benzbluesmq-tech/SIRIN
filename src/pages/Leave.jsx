@@ -46,7 +46,7 @@ export default function Leave({ employees, version }) {
 
   const save = async () => {
     setBusy(true); setMsg(null);
-    const note = form.reason === 'อื่นๆ' && form.detail.trim() ? `อื่นๆ: ${form.detail.trim()}` : form.reason;
+    const note = form.detail.trim() ? `${form.reason}: ${form.detail.trim()}` : form.reason;
     const row = { employee_id: Number(form.employee_id), date: form.date, kind: form.kind, days: form.kind === 'full' ? 1 : 0.5, note };
     const q = form.id ? sb.from('leaves').update(row).eq('id', form.id) : sb.from('leaves').insert(row);
     const { error } = await q;
@@ -57,7 +57,7 @@ export default function Leave({ employees, version }) {
     }
     logActivity(form.id ? 'leave_edit' : 'leave_add', `${empById[row.employee_id]?.nickname || ''} · ${dateLabel(row.date)} · ${row.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'} · ${note}`);
     setMsg({ text: form.id ? 'แก้ไขแล้ว' : 'บันทึกการลาแล้ว' });
-    setForm((f) => ({ ...f, id: null }));
+    setForm((f) => ({ ...f, id: null, detail: '' }));
     if (form.date < range.from) setRange((r) => ({ ...r, from: form.date }));
     if (form.date > range.to) setRange((r) => ({ ...r, to: form.date }));
     setTick((t) => t + 1);
@@ -96,11 +96,9 @@ export default function Leave({ employees, version }) {
             options={[['full', 'เต็มวัน'], ['half', 'ครึ่งวัน']]} />
           <Select label="หมายเหตุ" value={form.reason} onChange={(v) => setForm({ ...form, reason: v })}
             options={REASONS.map((r) => [r, r])} />
-          {form.reason === 'อื่นๆ' && (
-            <label className="field">รายละเอียด (ไม่บังคับ)
-              <input className="sel" value={form.detail} placeholder="ระบุเหตุผล" onChange={(e) => setForm({ ...form, detail: e.target.value })} />
-            </label>
-          )}
+          <label className="field">ช่องหมายเหตุ (ไม่บังคับ)
+            <input className="sel" value={form.detail} placeholder="เช่น ไปธุระที่อำเภอ / มาโหลดแทนแพล้น 1" onChange={(e) => setForm({ ...form, detail: e.target.value })} />
+          </label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn" style={{ flex: 1 }} disabled={busy || !form.employee_id || !form.date} onClick={save}>
               {form.id ? 'บันทึกการแก้ไข' : '+ บันทึกการลา'}
