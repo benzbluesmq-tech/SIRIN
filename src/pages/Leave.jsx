@@ -13,15 +13,19 @@ const REASON_STYLE = {
   'อื่นๆ': { background: '#EEF0FB', color: '#5A6290' }
 };
 // note เก็บเป็น "ลากิจ" หรือ "อื่นๆ: รายละเอียด"
+// เบอร์ติดต่อ (ลากิจ) ต่อท้ายเป็น " [โทร:0812345678]"
 const splitNote = (note) => {
-  const n = String(note || '');
+  let n = String(note || '');
+  const m = n.match(/\s*\[โทร:([^\]]*)\]\s*$/);
+  const phone = m ? m[1].trim() : '';
+  if (m) n = n.slice(0, m.index);
   const r = REASONS.find((x) => n === x || n.startsWith(x + ':'));
-  return r ? { reason: r, detail: n.slice(r.length + 1).trim() } : { reason: n ? 'อื่นๆ' : 'ลากิจ', detail: n };
+  return r ? { reason: r, detail: n.slice(r.length + 1).trim(), phone } : { reason: n ? 'อื่นๆ' : 'ลากิจ', detail: n, phone };
 };
 
 export default function Leave({ employees, version }) {
   const [leaves, setLeaves] = useState([]);
-  const [form, setForm] = useState({ id: null, employee_id: '', date: today(), kind: 'full', reason: 'ลากิจ', detail: '' });
+  const [form, setForm] = useState({ id: null, employee_id: '', date: today(), kind: 'full', reason: 'ลากิจ', detail: '', phone: '' });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
@@ -49,7 +53,8 @@ export default function Leave({ employees, version }) {
 
   const save = async () => {
     setBusy(true); setMsg(null);
-    const note = form.detail.trim() ? `${form.reason}: ${form.detail.trim()}` : form.reason;
+    const phone = form.reason === 'ลากิจ' ? String(form.phone || '').replace(/[^0-9-]/g, '') : '';
+    const note = (form.detail.trim() ? `${form.reason}: ${form.detail.trim()}` : form.reason) + (phone ? ` [โทร:${phone}]` : '');
     const row = { employee_id: Number(form.employee_id), date: form.date, kind: form.kind, days: form.kind === 'full' ? 1 : 0.5, note };
     const q = form.id ? sb.from('leaves').update(row).eq('id', form.id) : sb.from('leaves').insert(row);
     const { error } = await q;
@@ -60,7 +65,7 @@ export default function Leave({ employees, version }) {
     }
     logActivity(form.id ? 'leave_edit' : 'leave_add', `${empById[row.employee_id]?.nickname || ''} · ${dateLabel(row.date)} · ${row.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'} · ${note}`);
     setMsg({ text: form.id ? 'แก้ไขแล้ว' : 'บันทึกการลาแล้ว' });
-    setForm((f) => ({ ...f, id: null, detail: '' }));
+    setForm((f) => ({ ...f, id: null, detail: '', phone: '' }));
     if (form.date < range.from) setRange((r) => ({ ...r, from: form.date }));
     if (form.date > range.to) setRange((r) => ({ ...r, to: form.date }));
     setTick((t) => t + 1);
@@ -117,6 +122,11 @@ export default function Leave({ employees, version }) {
           <label className="field">ช่องหมายเหตุ (ไม่บังคับ)
             <input className="sel" value={form.detail} placeholder="เช่น ไปธุระที่อำเภอ / มาโหลดแทนแพล้น 1" onChange={(e) => setForm({ ...form, detail: e.target.value })} />
           </label>
+          {form.reason === 'ลากิจ' && (
+            <label className="field">เบอร์ติดต่อระหว่างลา (ไม่บังคับ)
+              <input className="sel" type="tel" inputMode="tel" maxLength={12} value={form.phone || ''} placeholder="0812345678" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </label>
+          )}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn" style={{ flex: 1 }} disabled={busy || !form.employee_id || !form.date} onClick={save}>
               {form.id ? 'บันทึกการแก้ไข' : '+ บันทึกการลา'}
@@ -158,6 +168,7 @@ export default function Leave({ employees, version }) {
             <td style={{ whiteSpace: 'nowrap' }}>
               <span className="pill" style={REASON_STYLE[splitNote(l.note).reason]}>{splitNote(l.note).reason}</span>
               {splitNote(l.note).detail && <div style={{ fontSize: 12, color: '#7A82A8', marginTop: 4, whiteSpace: 'normal' }}>{splitNote(l.note).detail}</div>}
+              {splitNote(l.note).phone && <div style={{ fontSize: 12, color: '#7A82A8', marginTop: 2 }}>📞 {splitNote(l.note).phone}</div>}
             </td>
             <td>{l.days}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
