@@ -39,7 +39,7 @@ export default function Activity({ me, version }) {
 
   return (
     <>
-      <Banner kicker="ใครทำอะไร เมื่อไร · เก็บย้อนหลัง 1 ปี" title="ประวัติการใช้งาน"
+      <Banner kicker="ใครทำอะไร เมื่อไร · เก็บย้อนหลัง 1 ปี" title="Log"
         stats={[['รายการ', list.length], ['ผู้ใช้', people.filter((p) => p !== '—').length], ['เข้าระบบไม่สำเร็จ', fails]]} />
 
       <section className="card filters">

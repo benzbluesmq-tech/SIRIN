@@ -22,9 +22,9 @@ const PAGES = [
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#4F5FD8', icon: '💵', C: Pay },
   { id: 'emp', label: 'พนักงาน', color: '#3A46B5', icon: '👥', C: Employees },
-  { id: 'db', label: 'Data', color: '#3A8FD8', icon: '🗄️', C: Database },
-  { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#3A46B5', icon: '🔐', C: Users, master: true },
-  { id: 'activity', label: 'ประวัติการใช้งาน', color: '#5B6BE8', icon: '📜', C: Activity, master: true },
+  { id: 'db', label: 'Data', color: '#3A8FD8', icon: '🗄️', C: Database, group: 'settings' },
+  { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#3A46B5', icon: '🔐', C: Users, master: true, group: 'settings' },
+  { id: 'activity', label: 'Log', color: '#5B6BE8', icon: '📜', C: Activity, master: true, group: 'settings' },
   { id: 'account', label: 'บัญชีของฉัน', color: '#3A46B5', icon: '👤', C: Account, hidden: true, master: true }
 ];
 const ONE_MINUTE = 60 * 1000;
@@ -47,6 +47,7 @@ export default function App() {
 function Shell({ me, setMe }) {
   const [page, setPage] = useState('dash');
   const [navOpen, setNavOpen] = useState(false);
+  const [setOpen, setSetOpen] = useState(false);
   const go = (id) => { setPage(id); setNavOpen(false); };
   const [employees, setEmployees] = useState([]);
   const [sources, setSources] = useState([]);
@@ -136,7 +137,7 @@ function Shell({ me, setMe }) {
     );
   }
 
-  const shared = { employees, sources, months, month, setMonth, version, reload: afterSync, status, history, recheck: check, checking, me, can: (k) => can(me, k) };
+  const shared = { goTo: (id) => setPage(id), canGo: (id) => visible.some((p) => p.id === id), employees, sources, months, month, setMonth, version, reload: afterSync, status, history, recheck: check, checking, me, can: (k) => can(me, k) };
 
   return (
     <div className="app">
@@ -153,12 +154,32 @@ function Shell({ me, setMe }) {
           <b>{me.login_id} <i className="dot live" style={{ margin: 0, background: '#10B981' }} /></b>
           <small>Status : {me.role === 'master' ? 'Master' : 'Admin'}</small>
         </button>
-        {visible.map((p) => (
+        {visible.filter((p) => !p.group).map((p) => (
           <button key={p.id} type="button" className={'nav-btn' + (cur.id === p.id ? ' on' : '')}
             style={{ '--c': p.color }} onClick={() => go(p.id)}>
             <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
           </button>
         ))}
+        {visible.some((p) => p.group === 'settings') && (() => {
+          const kids = visible.filter((p) => p.group === 'settings');
+          const open = setOpen || kids.some((k) => k.id === cur.id);
+          return (
+            <>
+              <button type="button" className={'nav-btn' + (open ? ' open' : '') + (kids.some((k) => k.id === cur.id) ? ' on' : '')} aria-expanded={open} onClick={() => setSetOpen(!setOpen)}>
+                <span className="nav-ico" aria-hidden="true">⚙️</span><span className="nav-lbl">ตั้งค่า</span><span className="chev" aria-hidden="true">▼</span>
+              </button>
+              {open && (
+                <div className="nav-sub">
+                  {kids.map((p) => (
+                    <button key={p.id} type="button" className={'nav-btn child' + (cur.id === p.id ? ' on' : '')} onClick={() => go(p.id)}>
+                      <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          );
+        })()}
         {me.role === 'master' ? (
           <button type="button" className="conn" onClick={() => go('db')} aria-label="ดูสถานะระบบ">
             <span><i className={'dot' + (status?.overall === 'ok' ? ' live' : '')} style={{ background: STATE[status?.overall]?.color || '#94A3B8' }} />{status ? OVERALL[status.overall]?.[0] : 'กำลังเช็กระบบ…'}</span>
