@@ -136,9 +136,10 @@ function Shell({ me, setMe }) {
 
   return (
     <div className="app">
+      <button type="button" className="menu-fab" aria-label="เปิดเมนู" onClick={() => setNavOpen(true)}>☰</button>
       <div className={'nav-scrim' + (navOpen ? ' on' : '')} onClick={() => setNavOpen(false)} />
       <nav className={'nav' + (navOpen ? ' open' : '')}>
-        <button type="button" className="nav-toggle" aria-label="เมนู" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>{navOpen ? '✕' : '☰'}</button>
+        <button type="button" className="nav-toggle" aria-label="ปิดเมนู" onClick={() => setNavOpen(false)}>✕</button>
         <div className="brand">
           <div className="logo">S</div>
           <div><b>Si-Rin</b><small>ระบบจัดการดูแลภายใน</small></div>
