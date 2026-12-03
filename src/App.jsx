@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sb, configured, runSync, timeLabel, DEMO, fetchStatus, fetchEmployees } from './lib/supabase.js';
 import Drivers from './pages/Drivers.jsx';
 import Leave from './pages/Leave.jsx';
@@ -48,7 +48,6 @@ function Shell({ me, setMe }) {
   const [page, setPage] = useState('dash');
   const [navOpen, setNavOpen] = useState(false);
   const go = (id) => { setPage(id); setNavOpen(false); };
-  const touch = useRef(null);
   const [employees, setEmployees] = useState([]);
   const [sources, setSources] = useState([]);
   const [month, setMonth] = useState('');
@@ -123,22 +122,9 @@ function Shell({ me, setMe }) {
   const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES.find((p) => p.id === 'status');
   const logout = async () => { await logActivity('logout'); await auth.signOut(); setMe(null); };
   const latest = sources[0];
-  // มือถือ/แท็บเล็ต: ปัดซ้าย-ขวาเพื่อเปลี่ยนหน้า (ไม่ทำงานเมื่อปัดในตารางที่เลื่อนแนวนอนได้ หรือในช่องกรอก)
-  const swipeStart = (e) => {
-    const t = e.touches[0];
-    const scrollable = e.target.closest('.tbl-wrap, input, select, textarea');
-    touch.current = scrollable || navOpen ? null : { x: t.clientX, y: t.clientY, at: Date.now() };
-  };
-  const swipeEnd = (e) => {
-    const s = touch.current; touch.current = null;
-    if (!s) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - s.x, dy = t.clientY - s.y;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s.at > 700) return;
-    const i = visible.findIndex((p) => p.id === cur.id);
-    const next = visible[i + (dx < 0 ? 1 : -1)];
-    if (next) { setPage(next.id); window.scrollTo({ top: 0 }); }
-  };
+  const idx = visible.findIndex((p) => p.id === cur.id);
+  const prev = visible[idx - 1], next = visible[idx + 1];
+  const goPage = (p) => { setPage(p.id); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   if (!configured) {
     return (
@@ -179,7 +165,7 @@ function Shell({ me, setMe }) {
           <button type="button" className="me-out" onClick={logout} aria-label="ออกจากระบบ" title="ออกจากระบบ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg></button>
         </div>
       </nav>
-      <main className="main" style={{ '--c': cur.color }} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
+      <main className="main" style={{ '--c': cur.color }}>
         {DEMO && (
           <div className="msg" style={{ background: '#FEF3C7', color: '#92400E', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <span style={{ flex: '1 1 260px' }}>พรีวิว · ใช้ข้อมูลตัวอย่าง · ข้ามหน้าล็อกอินให้แล้ว</span>
@@ -192,6 +178,16 @@ function Shell({ me, setMe }) {
         )}
         <cur.C {...shared} />
       </main>
+      {prev && (
+        <button type="button" className="pager left" onClick={() => goPage(prev)} aria-label={`ไปหน้า ${prev.label}`}>
+          <span className="arr" aria-hidden="true">‹</span><span className="plbl"><small>ก่อนหน้า</small>{prev.label}</span>
+        </button>
+      )}
+      {next && (
+        <button type="button" className="pager right" onClick={() => goPage(next)} aria-label={`ไปหน้า ${next.label}`}>
+          <span className="plbl"><small>ถัดไป</small>{next.label}</span><span className="arr" aria-hidden="true">›</span>
+        </button>
+      )}
     </div>
   );
 }
