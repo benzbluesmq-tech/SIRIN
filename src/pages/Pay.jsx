@@ -279,12 +279,11 @@ function ExportBar({ month }) {
     <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12, borderTop: '5px solid #262C5E' }}>
       <div className="filters" style={{ padding: 0 }}>
         <div className="field" style={{ justifyContent: 'center' }}>
-          <b style={{ fontSize: 16, color: '#262C5E' }}>ส่งออกแบบฟอร์มค่าจ้าง (.xlsx)</b>
-          <span style={{ fontWeight: 400 }}>พนักงานขับ + พนักงานทั่วไป (โหลด / โกย) · {monthLabel(month)}</span>
+          <b style={{ fontSize: 16, color: '#262C5E' }}>ค่าจ้าง (.xlsx)</b>
         </div>
         <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
-        <button type="button" className="btn" style={{ background: '#262C5E' }} disabled={busy || !month} onClick={run}>
-          {busy ? 'กำลังสร้างไฟล์…' : 'ส่งออก .xlsx'}
+        <button type="button" className="btn" style={{ background: '#262C5E' }} disabled={busy || !month} onClick={run} aria-label="ดาวน์โหลดไฟล์ค่าจ้าง .xlsx" title="ดาวน์โหลด .xlsx">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg>{busy ? '…' : null}
         </button>
       </div>
       {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}

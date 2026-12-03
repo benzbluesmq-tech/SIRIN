@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { monthLabel } from './lib/supabase.js';
 import logoLight from './assets/logo.png';
 import logoDark from './assets/logo-dark.png';
@@ -12,7 +13,6 @@ export function Banner({ kicker, title, stats }) {
   return (
     <header className="banner">
       <div>
-        <span className="k">{kicker}</span>
         <h1>{title}</h1>
       </div>
       <div className="stats">
@@ -43,8 +43,19 @@ export function MonthSelect({ months, value, onChange }) {
 export function Table({ head, children, empty, colSpan, foot }) {
   const rows = Array.isArray(children) ? children.filter(Boolean) : children;
   const isEmpty = Array.isArray(rows) && rows.length === 0;
+  // แสดงสูงสุด 25 แถว เกินนั้นเลื่อนดูในกรอบ (หัวตาราง/แถวรวมค้างไว้)
+  const box = useRef(null);
+  const [maxH, setMaxH] = useState(null);
+  const count = Array.isArray(rows) ? rows.length : 0;
+  useLayoutEffect(() => {
+    const trs = box.current?.querySelectorAll('tbody tr');
+    if (!trs || trs.length <= 25) { setMaxH(null); return; }
+    const top = box.current.querySelector('table').getBoundingClientRect().top;
+    const foot = box.current.querySelector('tfoot')?.getBoundingClientRect().height || 0;
+    setMaxH(Math.ceil(trs[24].getBoundingClientRect().bottom - top + foot));
+  }, [count, children]);
   return (
-    <section className="card tbl-wrap">
+    <section className="card tbl-wrap" ref={box} style={maxH ? { maxHeight: maxH, overflowY: 'auto' } : undefined}>
       <table>
         <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>

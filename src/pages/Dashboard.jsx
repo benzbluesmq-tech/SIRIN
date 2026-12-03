@@ -324,9 +324,7 @@ export default function Dashboard({ months, month, setMonth, version, employees,
     <>
       <header className="banner hero">
         <div style={{ flex: '1 1 320px' }}>
-          <span className="k">ภาพรวมยอดขาย · {monthLabel(month)}</span>
           <h1>แดชบอร์ดยอดขาย</h1>
-          <p>ยอดขาย {baht(stat.total)} ฿ จาก {stat.jobs} งาน · ลูกค้า {stat.customers.length} ราย</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
             {(!canGo || canGo('sales')) && <button type="button" className="btn" onClick={() => goTo?.('sales')}>ดูยอดขาย</button>}
             {(!canGo || canGo('pay')) && <button type="button" className="btn ghost" onClick={() => goTo?.('pay')}>ค่าเที่ยว &amp; ค่าจ้าง</button>}

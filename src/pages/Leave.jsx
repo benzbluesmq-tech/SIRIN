@@ -141,10 +141,9 @@ export default function Leave({ employees, version }) {
           options={[['', 'ทุกคน'], ...listStaff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`])]} />
       </section>
       <section className="card" style={{ padding: '12px 18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-        <b>ส่งออกใบลา (PDF)</b>
-        <small style={{ color: '#7A82A8', flex: '1 1 220px' }}>ติ๊กเลือกรายการในตารางด้านล่าง · รายการ "ปิดแพล้น" ไม่ต้องทำใบลา</small>
-        <button type="button" className="btn" style={{ minHeight: 40 }} disabled={!picked.length || pdfBusy} onClick={exportPdf}>
-          {pdfBusy ? 'กำลังสร้าง…' : `ส่งออกใบลา (${picked.length})`}
+        <b style={{ flex: '1 1 auto' }}>ใบลา (PDF)</b>
+        <button type="button" className="btn" style={{ minHeight: 42, minWidth: 64, gap: 8 }} disabled={!picked.length || pdfBusy} onClick={exportPdf} aria-label={`ดาวน์โหลดใบลา ${picked.length} ฉบับ`} title="ดาวน์โหลดใบลาที่เลือก">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg>{pdfBusy ? '…' : <span>{picked.length}</span>}
         </button>
       </section>
       <Table head={[<input key="all" type="checkbox" aria-label="เลือกทั้งหมด" checked={allOn} onChange={() => setPick(allOn ? new Set() : new Set(pdfRows.map((l) => l.id)))} />, 'วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้"
