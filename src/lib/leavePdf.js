@@ -48,8 +48,8 @@ export async function buildLeavePdf(items, issued = new Date().toLocaleDateStrin
       page.drawLine({ start: { x: x + 2.5, y }, end: { x: x + 5.5, y: y - 4 }, thickness: 1.6, color: ink });
       page.drawLine({ start: { x: x + 5.5, y: y - 4 }, end: { x: x + 11, y: y + 5.5 }, thickness: 1.6, color: ink });
     }
-    put(shortDate(leave.date), 146, 391.8, 110); put(shortDate(leave.date), 300, 391.8, 110);
-    put(leave.kind === 'half' || Number(leave.days) === 0.5 ? 'ครึ่ง' : String(Number(leave.days)), 480, 391.8, 36);
+    put(shortDate(leave.date), 146, 391.8, 110); put(shortDate(leave.to || leave.date), 300, 391.8, 110);
+    put(Number(leave.days) === 0.5 ? 'ครึ่ง' : leave.kind === 'half' ? `${Number(leave.days)} (ครึ่งวัน)` : String(Number(leave.days)), 480, 391.8, 36);
     put(it.phone, 290, 496.5, 240);
     const why = it.detail || (boxY ? '' : it.reason);
     // เหตุผล: ล้นบรรทัดแรกให้ขึ้นบรรทัดที่สอง

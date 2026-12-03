@@ -5,6 +5,13 @@ import { Banner, Select, Table } from '../ui.jsx';
 import { buildLeavePdf, downloadPdf } from '../lib/leavePdf.js';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
+// รายการวันที่ตั้งแต่ from ถึง to (รวมหัวท้าย)
+const dayList = (from, to) => {
+  const out = []; if (!from || !to || to < from) return out;
+  const d = new Date(from + 'T00:00:00Z'); const end = new Date(to + 'T00:00:00Z');
+  while (d <= end && out.length < 400) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+  return out;
+};
 const REASONS = ['ลากิจ', 'ลาป่วย', 'ปิดแพล้น', 'อื่นๆ'];
 const REASON_STYLE = {
   'ลากิจ': { background: '#EEF0FB', color: '#262C5E' },
@@ -25,7 +32,7 @@ const splitNote = (note) => {
 
 export default function Leave({ employees, version }) {
   const [leaves, setLeaves] = useState([]);
-  const [form, setForm] = useState({ id: null, employee_id: '', date: today(), kind: 'full', reason: 'ลากิจ', detail: '', phone: '' });
+  const [form, setForm] = useState({ id: null, employee_id: '', date: today(), to: today(), kind: 'full', reason: 'ลากิจ', detail: '', phone: '' });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
@@ -55,19 +62,25 @@ export default function Leave({ employees, version }) {
     setBusy(true); setMsg(null);
     const phone = form.reason === 'ลากิจ' ? String(form.phone || '').replace(/[^0-9-]/g, '') : '';
     const note = (form.detail.trim() ? `${form.reason}: ${form.detail.trim()}` : form.reason) + (phone ? ` [โทร:${phone}]` : '');
-    const row = { employee_id: Number(form.employee_id), date: form.date, kind: form.kind, days: form.kind === 'full' ? 1 : 0.5, note };
-    const q = form.id ? sb.from('leaves').update(row).eq('id', form.id) : sb.from('leaves').insert(row);
+    const to = form.id ? form.date : (form.to || form.date);
+    const days = dayList(form.date, to);
+    if (!days.length) { setBusy(false); setMsg({ err: true, text: 'วันที่ "ถึง" ต้องไม่ก่อนวันที่ "จาก"' }); return; }
+    if (days.length > 62) { setBusy(false); setMsg({ err: true, text: 'เลือกช่วงลาได้ไม่เกิน 62 วัน' }); return; }
+    const base = { employee_id: Number(form.employee_id), kind: form.kind, days: form.kind === 'full' ? 1 : 0.5, note };
+    const rows = days.map((date) => ({ ...base, date }));
+    const q = form.id ? sb.from('leaves').update(rows[0]).eq('id', form.id) : sb.from('leaves').insert(rows);
     const { error } = await q;
     setBusy(false);
     if (error) {
-      setMsg({ err: true, text: error.code === '23505' ? 'วันนี้บันทึกการลาของคนนี้ไว้แล้ว' : error.message });
+      setMsg({ err: true, text: error.code === '23505' ? (rows.length > 1 ? 'มีบางวันในช่วงนี้ที่บันทึกการลาของคนนี้ไว้แล้ว' : 'วันนี้บันทึกการลาของคนนี้ไว้แล้ว') : error.message });
       return;
     }
-    logActivity(form.id ? 'leave_edit' : 'leave_add', `${empById[row.employee_id]?.nickname || ''} · ${dateLabel(row.date)} · ${row.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'} · ${note}`);
-    setMsg({ text: form.id ? 'แก้ไขแล้ว' : 'บันทึกการลาแล้ว' });
+    const when = rows.length > 1 ? `${dateLabel(form.date)} – ${dateLabel(to)} (${rows.length} วัน)` : dateLabel(form.date);
+    logActivity(form.id ? 'leave_edit' : 'leave_add', `${empById[base.employee_id]?.nickname || ''} · ${when} · ${base.kind === 'full' ? 'เต็มวัน' : 'ครึ่งวัน'} · ${note}`);
+    setMsg({ text: form.id ? 'แก้ไขแล้ว' : `บันทึกการลาแล้ว ${rows.length} วัน` });
     setForm((f) => ({ ...f, id: null, detail: '', phone: '' }));
     if (form.date < range.from) setRange((r) => ({ ...r, from: form.date }));
-    if (form.date > range.to) setRange((r) => ({ ...r, to: form.date }));
+    if (to > range.to) setRange((r) => ({ ...r, to }));
     setTick((t) => t + 1);
   };
 
@@ -93,7 +106,14 @@ export default function Leave({ employees, version }) {
   const exportPdf = async () => {
     setPdfBusy(true); setMsg(null);
     try {
-      const items = picked.map((l) => ({ leave: l, emp: empById[l.employee_id], ...splitNote(l.note) }));
+      // รวมวันลาติดกันของคนเดียวกัน (ประเภท/หมายเหตุเดียวกัน) เป็นใบลาฉบับเดียว
+      const items = [];
+      for (const l of [...picked].sort((a, b) => a.employee_id - b.employee_id || a.date.localeCompare(b.date))) {
+        const last = items[items.length - 1];
+        if (last && last.leave.employee_id === l.employee_id && last.leave.kind === l.kind && last.note === l.note && dayList(last.leave.to, l.date).length === 2) {
+          last.leave = { ...last.leave, to: l.date, days: Number(last.leave.days) + Number(l.days) };
+        } else items.push({ note: l.note, leave: { ...l, to: l.date }, emp: empById[l.employee_id], ...splitNote(l.note) });
+      }
       const bytes = await buildLeavePdf(items);
       downloadPdf(bytes, items.length === 1 ? `ใบลา ${items[0].emp?.nickname || ''} ${items[0].leave.date}.pdf` : `ใบลา ${items.length} ฉบับ.pdf`);
       logActivity('leave_pdf', `ส่งออกใบลา ${items.length} ฉบับ`);
@@ -112,9 +132,14 @@ export default function Leave({ employees, version }) {
           <Select label="แผนก" value={dept} onChange={setDept} options={DEPTS.map((d) => [d, d])} />
           <Select label="ชื่อ" value={form.employee_id} onChange={(v) => setForm({ ...form, employee_id: v })}
             options={staff.length ? staff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`]) : [['', 'ไม่มีพนักงานในแผนกนี้']]} />
-          <label className="field">วันที่
-            <input type="date" className="sel" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+          <label className="field">{form.id ? 'วันที่' : 'ลาตั้งแต่วันที่'}
+            <input type="date" className="sel" value={form.date} onChange={(e) => { const v = e.target.value; setForm({ ...form, date: v, to: !form.to || form.to < v ? v : form.to }); }} />
           </label>
+          {!form.id && (
+            <label className="field">ถึงวันที่
+              <input type="date" className="sel" value={form.to || form.date} min={form.date} onChange={(e) => setForm({ ...form, to: e.target.value })} />
+            </label>
+          )}
           <Select label="ประเภทการลา" value={form.kind} onChange={(v) => setForm({ ...form, kind: v })}
             options={[['full', 'เต็มวัน'], ['half', 'ครึ่งวัน']]} />
           <Select label="หมายเหตุ" value={form.reason} onChange={(v) => setForm({ ...form, reason: v })}
