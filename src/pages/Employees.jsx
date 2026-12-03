@@ -198,7 +198,8 @@ export default function Employees({ reload, can }) {
           options={[['on', 'ทำงานอยู่'], ['off', 'ปิดใช้งาน'], ['all', 'ทั้งหมด']]} />
       </section>
 
-      <Table head={money ? ['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'ค่าเที่ยว / ค่าโหลด / ค่าคอม', 'ค่าแรง', 'จัดการ'] : ['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'จัดการ']} empty="ไม่มีพนักงาน">
+      <Table head={money ? ['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'ค่าเที่ยว / ค่าโหลด / ค่าคอม', 'ค่าแรง', 'จัดการ'] : ['ชื่อเล่น', 'ชื่อ-นามสกุล', 'แผนก', 'รถ / แพล้น', 'จัดการ']} empty="ไม่มีพนักงาน"
+        foot={[`รวม ${list.length} คน`, '', `${new Set(list.map((e) => e.department)).size} แผนก`, '', ...(money ? ['', ''] : []), '']}>
         {list.map((e) => (
           <tr key={e.id} style={e.active ? null : { opacity: 0.55 }}>
             <td style={{ fontWeight: 600 }}>{e.nickname}</td>
@@ -232,7 +233,8 @@ export default function Employees({ reload, can }) {
         </div>
         {tmsg && <div className={'msg ' + (tmsg.err ? 'err' : 'ok')}>{tmsg.text}</div>}
       </section>
-      <Table head={['เบอร์', 'ทะเบียน', 'ประเภท', 'คนขับประจำ', 'จัดการ']} empty="ยังไม่มีรถ">
+      <Table head={['เบอร์', 'ทะเบียน', 'ประเภท', 'คนขับประจำ', 'จัดการ']} empty="ยังไม่มีรถ"
+        foot={[`รวม ${trucks.length} คัน`, '', '', '', '']}>
         {trucks.map((t) => (
           <tr key={t.plate}>
             <td>{t.number ?? '—'}</td>

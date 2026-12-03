@@ -56,7 +56,8 @@ export default function Activity({ me, version }) {
       {!loading && list.length === 0 && <div className="card" style={{ padding: 32, textAlign: 'center', color: '#71717A' }}>ไม่มีรายการในช่วงนี้</div>}
 
       {days.map((d) => (
-        <Table key={d.k} head={[dayHead(d.k), 'ผู้ใช้', 'กิจกรรม', 'รายละเอียด']}>
+        <Table key={d.k} head={[dayHead(d.k), 'ผู้ใช้', 'กิจกรรม', 'รายละเอียด']}
+          foot={[`รวม ${d.items.length} รายการ`, `${new Set(d.items.map((r) => r.login_id)).size} ผู้ใช้`, '', '']}>
           {d.items.map((r) => {
             const a = ACTIONS[r.action] || { icon: '•', label: r.action };
             return (

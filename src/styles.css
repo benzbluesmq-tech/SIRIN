@@ -99,3 +99,11 @@ td.empty{text-align:center;color:#A1A1AA;padding:32px}
   .stat b{font-size:17px}
   .stat span{font-size:11px}
 }
+
+tfoot td{background:#FFF7ED;font-weight:700;color:#9A3412;border-top:2px solid #FDBA74;border-bottom:none;white-space:nowrap}
+tr.hl-leave td{background:#FEF3C7}
+tr.hl-leave td:first-child{box-shadow:inset 4px 0 0 #F59E0B}
+tr.row-out td{background:#F4F4F5;color:#71717A}
+tr.row-in td{background:#D1FAE5}
+.tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.mini-sel{height:36px;padding:0 10px;border:2px solid #FDBA74;border-radius:10px;background:#fff;font-size:14px;max-width:180px}

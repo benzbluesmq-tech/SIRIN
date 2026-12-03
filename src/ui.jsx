@@ -31,7 +31,8 @@ export function MonthSelect({ months, value, onChange }) {
   return <Select label="เดือน" value={value} onChange={onChange} options={opts} />;
 }
 
-export function Table({ head, children, empty, colSpan }) {
+// foot: แถวรวมท้ายตาราง — array ยาวเท่า head (ช่องว่างใส่ '') แสดงเมื่อมีข้อมูล
+export function Table({ head, children, empty, colSpan, foot }) {
   const rows = Array.isArray(children) ? children.filter(Boolean) : children;
   const isEmpty = Array.isArray(rows) && rows.length === 0;
   return (
@@ -41,6 +42,9 @@ export function Table({ head, children, empty, colSpan }) {
         <tbody>
           {isEmpty ? <tr><td className="empty" colSpan={colSpan || head.length}>{empty || 'ไม่มีข้อมูล'}</td></tr> : rows}
         </tbody>
+        {foot && !isEmpty && (
+          <tfoot><tr>{foot.map((f, i) => <td key={i}>{f}</td>)}</tr></tfoot>
+        )}
       </table>
     </section>
   );

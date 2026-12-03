@@ -47,7 +47,8 @@ export default function Drivers({ employees, months, month, setMonth, version })
           options={[['', 'ทั้งหมด'], ...drivers.map((d) => [d.nickname, `${d.nickname} · ${d.full_name.replace('นาย ', '')}`])]} />
       </section>
       <Table head={['ลำดับ', 'วันที่', 'หน้างาน', 'จำนวนคิว', 'ชื่อคนขับ', 'ทะเบียนรถ']}
-        empty={loading ? 'กำลังโหลด…' : 'ไม่มีเที่ยววิ่งในช่วงนี้'}>
+        empty={loading ? 'กำลังโหลด…' : 'ไม่มีเที่ยววิ่งในช่วงนี้'}
+        foot={[`รวม ${rows.length} เที่ยว`, '', '', `${totalQueue.toLocaleString('th-TH')} คิว`, `${activeDrivers} คน`, '']}>
         {rows.map((t, i) => (
           <tr key={t.id}>
             <td>{i + 1}</td>

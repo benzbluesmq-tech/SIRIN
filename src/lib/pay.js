@@ -68,18 +68,45 @@ export function countTrucks(str) {
   return (String(str || '').replace(/\([^)]*\)/g, ' ').match(/\d+/g) || []).length;
 }
 
-export function calcLoadPay({ month, periodId, emp, sales, leaves }) {
+// transfers: รายการโยกค่าโหลด (load_transfers) ของเดือนนี้ · employees: ใช้แสดงชื่อ
+// แถว = 1 วัน (ค่าโหลดของตัวเอง) หรือ วันที่รับโยกมาจากคนอื่น
+// leave = วันนั้นลา (ยังไม่โยก) → ให้หน้าเว็บไฮไลต์ไว้แก้
+export function calcLoadPay({ month, periodId, emp, sales, leaves, transfers = [], employees = [] }) {
   const period = PERIODS.find((p) => p.id === periodId);
   const rate = Number(emp?.trip_rate ?? 10);
-  const list = sales.filter((s) => (!emp?.plant || Number(s.plant) === Number(emp.plant)) && inPeriod(s.date, period));
-  const byDate = {};
-  for (const s of list) {
-    const r = (byDate[s.date] ||= { date: s.date, trucks: 0, queue: 0, jobs: 0, amount: 0 });
-    const n = countTrucks(s.drivers);
-    r.trucks += n; r.queue += Number(s.queue); r.jobs += 1; r.amount += n * rate;
+  const nick = (id) => employees.find((e) => e.id === id)?.nickname || '—';
+  const leaveBy = Object.fromEntries(leaves.map((l) => [l.date, l]));
+  const inPlant = (s, plant) => plant == null || plant === '' || Number(s.plant) === Number(plant);
+  const sumDay = (date, plant) => {
+    const r = { trucks: 0, queue: 0, jobs: 0 };
+    for (const s of sales) {
+      if (s.date !== date || !inPlant(s, plant)) continue;
+      r.trucks += countTrucks(s.drivers); r.queue += Number(s.queue); r.jobs += 1;
+    }
+    return r;
+  };
+  const rows = [];
+  const dates = [...new Set(sales.filter((s) => inPlant(s, emp?.plant) && inPeriod(s.date, period)).map((s) => s.date))];
+  for (const date of dates) {
+    const d = sumDay(date, emp?.plant);
+    const out = transfers.find((t) => t.from_employee_id === emp?.id && t.date === date);
+    rows.push({
+      key: date, date, ...d, gross: d.trucks * rate,
+      amount: out ? 0 : d.trucks * rate,
+      leave: leaveBy[date] || null,
+      transferId: out?.id ?? null, outTo: out ? nick(out.to_employee_id) : null
+    });
   }
-  const rows = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
-  const fee = rows.reduce((a, r) => a + r.amount, 0);
+  for (const t of transfers.filter((x) => x.to_employee_id === emp?.id && inPeriod(x.date, period))) {
+    const d = sumDay(t.date, t.plant);
+    rows.push({
+      key: `${t.date}-in-${t.id}`, date: t.date, ...d, gross: d.trucks * rate, amount: d.trucks * rate,
+      leave: leaveBy[t.date] || null, transferId: t.id, inFrom: nick(t.from_employee_id), inPlant: t.plant
+    });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || (a.inFrom ? 1 : 0) - (b.inFrom ? 1 : 0));
+  const paid = rows.filter((r) => !r.outTo);
+  const fee = paid.reduce((a, r) => a + r.amount, 0);
   const tax = Math.round(fee * TAX_RATE * 100) / 100;
   const leaveDays = leaves.reduce((a, l) => a + Number(l.days), 0);
   const isLast = periodId === 3;
@@ -89,7 +116,10 @@ export function calcLoadPay({ month, periodId, emp, sales, leaves }) {
   const social = isLast ? Number(emp?.social_security ?? 600) : 0;
   return {
     rows, rate, fee, tax, wage, social, leaveDays, workDays, isLast, salaried,
-    trucks: rows.reduce((a, r) => a + r.trucks, 0),
+    trucks: paid.reduce((a, r) => a + r.trucks, 0),
+    conflicts: rows.filter((r) => r.leave && !r.outTo && !r.inFrom).length,
+    outCount: rows.filter((r) => r.outTo).length,
+    inCount: rows.filter((r) => r.inFrom).length,
     net: fee - tax + wage - social
   };
 }

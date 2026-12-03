@@ -65,7 +65,8 @@ export default function Database({ sources, reload }) {
         </section>
       ))}
 
-      <Table head={['เดือน', 'ชนิด', 'ลิงก์ไฟล์', 'สถานะ', 'รายการ', 'ดึงล่าสุด', 'จัดการ']} empty="ยังไม่มีไฟล์">
+      <Table head={['เดือน', 'ชนิด', 'ลิงก์ไฟล์', 'สถานะ', 'รายการ', 'ดึงล่าสุด', 'จัดการ']} empty="ยังไม่มีไฟล์"
+        foot={[`รวม ${sources.length} ไฟล์`, '', '', '', (sources.reduce((a, s) => a + Number(s.trip_count || 0), 0)).toLocaleString('th-TH'), '', '']}>
         {sources.map((s) => (
           <tr key={s.id}>
             <td style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>{monthLabel(s.month)}</td>

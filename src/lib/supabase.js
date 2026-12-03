@@ -101,6 +101,21 @@ export async function fetchLeaves(month) {
   return data;
 }
 
+// โยกค่าโหลด (ตาราง load_transfers) · ยังไม่ได้รัน migration = คืนค่าว่าง
+export async function fetchTransfers(month) {
+  const [from, to] = monthRange(month);
+  const { data, error } = await sb.from('load_transfers').select('*').gte('date', from).lte('date', to).order('date');
+  return error ? [] : data;
+}
+export async function addTransfer(row) {
+  const { error } = await sb.from('load_transfers').insert(row);
+  if (error) throw new Error(error.code === '42P01' || /load_transfers/.test(error.message) ? 'ยังไม่ได้สร้างตารางโยกค่าโหลด (รัน migration-load-transfer.sql)' : error.message);
+}
+export async function removeTransfer(id) {
+  const { error } = await sb.from('load_transfers').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
 // fetch ไปที่ /api/* พร้อม token ของผู้ใช้ที่ล็อกอินอยู่
 export async function authFetch(url, opts = {}) {
   const { data } = DEMO ? { data: {} } : await sb.auth.getSession();

@@ -102,7 +102,8 @@ export default function Sales({ employees, months, month, setMonth, version, can
       </section>
 
       {!who && (
-        <Table head={money ? ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น'] : ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายเดือนนี้'}>
+        <Table head={money ? ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น'] : ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายเดือนนี้'}
+          foot={[`รวม ${people.length} คน`, people.reduce((a, p) => a + p.jobs, 0), `${q(people.reduce((a, p) => a + p.queue, 0))} คิว`, `${baht(people.reduce((a, p) => a + p.total, 0))} ฿`, ...(money ? [`${baht(people.reduce((a, p) => a + p.com.amount, 0))} ฿`] : [])]}>
           {people.map((p) => (
             <tr key={p.key} style={{ cursor: 'pointer' }} onClick={() => setWho(p.key)}>
               <td style={{ fontWeight: 600 }}>{p.key}{!p.emp && <span className="pill" style={{ marginLeft: 8, background: '#F4F4F5', color: '#71717A' }}>ยังไม่อยู่ในรายชื่อพนักงาน</span>}</td>
@@ -153,7 +154,8 @@ export default function Sales({ employees, months, month, setMonth, version, can
       )}
 
       <Table head={['วันที่', 'หน้างาน', 'ลูกค้า', 'คิว', 'ราคา/คิว', 'ยอดรวม', 'พนักงานขาย']}
-        empty={loading ? 'กำลังโหลด…' : 'ไม่มีรายการขาย'}>
+        empty={loading ? 'กำลังโหลด…' : 'ไม่มีรายการขาย'}
+        foot={[`รวม ${merged.length} รายการ`, '', '', `${q(merged.reduce((a, s) => a + Number(s.queue), 0))} คิว`, '', `${baht(merged.reduce((a, s) => a + Number(s.total), 0))} ฿`, '']}>
         {merged.map((s) => (
           <tr key={s.key}>
             <td style={{ whiteSpace: 'nowrap' }}>

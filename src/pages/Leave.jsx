@@ -124,7 +124,8 @@ export default function Leave({ employees, version }) {
         <Select label="พนักงาน" value={listWho} onChange={setListWho}
           options={[['', 'ทุกคน'], ...listStaff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`])]} />
       </section>
-      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้">
+      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้"
+        foot={[`รวม ${shown.length} รายการ`, `${new Set(shown.map((l) => l.employee_id)).size} คน`, '', '', `${shown.reduce((a, l) => a + Number(l.days), 0)} วัน`, '']}>
         {shown.map((l) => (
           <tr key={l.id}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>

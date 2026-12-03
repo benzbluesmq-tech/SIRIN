@@ -79,7 +79,8 @@ export default function Users({ me }) {
 
       {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')} role="status">{msg.text}</div>}
 
-      <Table head={['ไอดี', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้">
+      <Table head={['ไอดี', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้"
+        foot={[`รวม ${users.length} ผู้ใช้`, `มาสเตอร์ ${users.filter((u) => u.role === 'master').length} · แอดมิน ${users.filter((u) => u.role === 'admin').length}`, `ออนไลน์ ${users.filter((u) => u.online).length}`, '', '']}>
         {users.map((u) => [
           <tr key={u.id}>
             <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{u.login_id}{u.id === me.id && <span className="pill" style={{ marginLeft: 6, background: '#FFEDD5', color: '#C2410C' }}>คุณ</span>}</td>

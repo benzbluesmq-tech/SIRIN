@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchLeaves, fetchSales, matchEmployee, dateLabel, monthLabel, baht, DEMO, authFetch } from '../lib/supabase.js';
+import { fetchLeaves, fetchSales, fetchTransfers, addTransfer, removeTransfer, matchEmployee, dateLabel, monthLabel, baht, DEMO, authFetch } from '../lib/supabase.js';
+import { logActivity } from '../lib/activity.js';
 import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
 import { useTrips, driverList } from './Drivers.jsx';
@@ -74,7 +75,10 @@ function DriverPay({ employees, months, month, setMonth, version, deptSelect }) 
           คิดแบบค่าเที่ยวขั้นต่ำ · มี {r.minTrips} เที่ยวที่คิวไม่เกิน {emp.mix_max_queue} คิว (จ่าย {emp.mix_rate} ฿) จากทั้งหมด {r.tripCount} เที่ยว
         </div>
       )}
-      <Table head={curMode === 'min' ? ['วันที่', 'จำนวนเที่ยว', 'เที่ยวขั้นต่ำ', 'คิว', 'จำนวนเงิน'] : ['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน']} empty="ไม่มีเที่ยววิ่งในงวดนี้">
+      <Table head={curMode === 'min' ? ['วันที่', 'จำนวนเที่ยว', 'เที่ยวขั้นต่ำ', 'คิว', 'จำนวนเงิน'] : ['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน']} empty="ไม่มีเที่ยววิ่งในงวดนี้"
+        foot={curMode === 'min'
+          ? [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, `${r?.minTrips ?? 0} เที่ยว`, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`]
+          : [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`]}>
         {(r?.rows || []).map((d) => (
           <tr key={d.date}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(d.date)}</td>
@@ -103,11 +107,39 @@ function LoaderPay({ employees, months, month, setMonth, version, deptSelect }) 
   const [who, setWho] = useState('');
   const [period, setPeriod] = useState('1');
   const [sales, setSales] = useState([]);
+  const [transfers, setTransfers] = useState([]);
+  const [tick, setTick] = useState(0);
+  const [pick, setPick] = useState(null);
+  const [msg, setMsg] = useState(null);
   const leaves = useLeaves(month, version);
   useEffect(() => { if (!who && staff[0]) setWho(staff[0].nickname); }, [staff, who]);
   useEffect(() => { if (month) fetchSales(month).then(setSales); }, [month, version]);
+  useEffect(() => { if (month) fetchTransfers(month).then(setTransfers); }, [month, version, tick]);
+  useEffect(() => { setPick(null); setMsg(null); }, [who, period, month]);
   const emp = staff.find((e) => e.nickname === who);
-  const r = emp && month ? calcLoadPay({ month, periodId: Number(period), emp, sales, leaves: leaves.filter((l) => l.employee_id === emp.id) }) : null;
+  const r = emp && month ? calcLoadPay({ month, periodId: Number(period), emp, sales, transfers, employees, leaves: leaves.filter((l) => l.employee_id === emp.id) }) : null;
+  // คนรับโยก: พนักงานโหลด / โกย ที่ทำงานอยู่ ยกเว้นตัวเอง
+  const takers = employees.filter((e) => e.active !== false && e.id !== emp?.id && ['พนักงานโหลด', 'พนักงานโกย'].includes(e.department));
+
+  const doMove = async (row, toId) => {
+    const to = employees.find((e) => e.id === Number(toId));
+    if (!to) return;
+    try {
+      await addTransfer({ date: row.date, plant: emp.plant ?? null, from_employee_id: emp.id, to_employee_id: to.id });
+      logActivity('load_transfer', `${dateLabel(row.date)} · ${emp.nickname} → ${to.nickname} · ${row.trucks} คัน`);
+      setMsg({ text: `โยกค่าโหลด ${dateLabel(row.date)} ให้ ${to.nickname} แล้ว` });
+      setPick(null); setTick((t) => t + 1);
+    } catch (e) { setMsg({ err: true, text: e.message }); }
+  };
+  const undo = async (row) => {
+    if (!window.confirm(`ยกเลิกการโยกค่าโหลดวันที่ ${dateLabel(row.date)}?`)) return;
+    try {
+      await removeTransfer(row.transferId);
+      logActivity('load_transfer_undo', `${dateLabel(row.date)} · ${row.outTo ? `${emp.nickname} → ${row.outTo}` : `${row.inFrom} → ${emp.nickname}`}`);
+      setMsg({ text: 'ยกเลิกการโยกแล้ว' }); setTick((t) => t + 1);
+    } catch (e) { setMsg({ err: true, text: e.message }); }
+  };
+  const paid = (r?.rows || []).filter((d) => !d.outTo);
 
   return (
     <>
@@ -129,16 +161,48 @@ function LoaderPay({ employees, months, month, setMonth, version, deptSelect }) 
           <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
         </div>
       )}
-      <Table head={['วันที่', 'งาน', 'คิว', 'จำนวนคัน', 'จำนวนเงิน']} empty="ไม่มีงานโหลดในงวดนี้ (ต้องมีไฟล์ตารางงานของเดือนนี้)">
-        {(r?.rows || []).map((d) => (
-          <tr key={d.date}>
-            <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(d.date)}</td>
-            <td>{d.jobs}</td>
-            <td>{d.queue}</td>
-            <td>{d.trucks}</td>
-            <td style={{ color: '#C2410C', fontWeight: 600 }}>{baht(d.amount)} ฿</td>
-          </tr>
-        ))}
+      {r?.conflicts > 0 && (
+        <div className="msg" style={{ background: '#FEF3C7', color: '#92400E' }}>
+          ⚠️ มี {r.conflicts} วันที่ {emp.nickname} ลาแต่ยังได้ค่าโหลด (แถวสีเหลือง) · กด "โยก" แล้วเลือกคนที่มาโหลดแทน
+        </div>
+      )}
+      {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
+      <Table head={['วันที่', 'งาน', 'คิว', 'จำนวนคัน', 'จำนวนเงิน', 'โยกค่าโหลด']} empty="ไม่มีงานโหลดในงวดนี้ (ต้องมีไฟล์ตารางงานของเดือนนี้)"
+        foot={[`รวม ${new Set(paid.map((d) => d.date)).size} วัน`, paid.reduce((a, d) => a + d.jobs, 0), paid.reduce((a, d) => a + d.queue, 0).toLocaleString('th-TH'), `${r?.trucks ?? 0} คัน`, `${baht(r?.fee)} ฿`, r?.outCount || r?.inCount ? `โยกออก ${r.outCount} · รับ ${r.inCount}` : '']}>
+        {(r?.rows || []).map((d) => {
+          const warn = d.leave && !d.outTo && !d.inFrom;
+          return (
+            <tr key={d.key} className={warn ? 'hl-leave' : d.outTo ? 'row-out' : d.inFrom ? 'row-in' : ''}>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                {dateLabel(d.date)}
+                {d.leave && <span className="tag" style={{ background: '#F59E0B', color: '#fff' }}>{d.leave.kind === 'half' ? 'ลาครึ่งวัน' : 'ลา'}</span>}
+              </td>
+              <td>{d.jobs}</td>
+              <td>{d.queue}</td>
+              <td>{d.outTo ? <s>{d.trucks}</s> : d.trucks}</td>
+              <td style={{ color: d.outTo ? '#A1A1AA' : '#C2410C', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                {d.outTo ? <><s>{baht(d.gross)}</s> 0 ฿</> : `${baht(d.amount)} ฿`}
+              </td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                {d.outTo ? (
+                  <>→ {d.outTo} <button type="button" className="link red" onClick={() => undo(d)}>ยกเลิก</button></>
+                ) : d.inFrom ? (
+                  <><span className="tag" style={{ margin: 0, background: '#D1FAE5', color: '#047857' }}>รับแทน {d.inFrom}{d.inPlant ? ` · แพล้น ${d.inPlant}` : ''}</span> <button type="button" className="link red" onClick={() => undo(d)}>ยกเลิก</button></>
+                ) : pick === d.key ? (
+                  <>
+                    <select className="mini-sel" defaultValue="" autoFocus onChange={(e) => doMove(d, e.target.value)}>
+                      <option value="" disabled>เลือกคนรับ…</option>
+                      {takers.map((e) => <option key={e.id} value={e.id}>{e.nickname}{e.plant ? ` (แพล้น ${e.plant})` : ''}</option>)}
+                    </select>
+                    <button type="button" className="link" onClick={() => setPick(null)}>ปิด</button>
+                  </>
+                ) : (
+                  <button type="button" className={'link' + (warn ? ' red' : '')} style={warn ? { fontWeight: 700 } : null} onClick={() => setPick(d.key)}>โยก</button>
+                )}
+              </td>
+            </tr>
+          );
+        })}
       </Table>
     </>
   );
@@ -173,7 +237,8 @@ function ShovelPay({ employees, months, month, setMonth, version, deptSelect }) 
           <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#EA580C" solid />
         </div>
       )}
-      <Table head={['วันที่ลา', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน']} empty={r?.salaried ? 'ไม่มีการลาในงวดนี้' : 'ไม่มีการลาในงวดนี้ · คิดค่าแรงเต็มทุกวัน'}>
+      <Table head={['วันที่ลา', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน']} empty={r?.salaried ? 'ไม่มีการลาในงวดนี้' : 'ไม่มีการลาในงวดนี้ · คิดค่าแรงเต็มทุกวัน'}
+        foot={[`รวม ${r?.leaves.length ?? 0} รายการ`, '', '', `${r?.leaveDays ?? 0} วัน`]}>
         {(r?.leaves || []).map((l) => (
           <tr key={l.id}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>

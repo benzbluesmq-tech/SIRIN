@@ -31,12 +31,13 @@ export default async function handler(req, res) {
     const from = `${month}-01`;
     const to = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
     const sb = db();
-    const [emps, pay, trips, leaves, sales] = await Promise.all([
+    const [emps, pay, trips, leaves, sales, transfers] = await Promise.all([
       all(() => sb.from('employees').select('*').order('seq')),
       all(() => sb.from('employee_pay').select('*')),
       all(() => sb.from('trips').select('*').gte('date', from).lte('date', to)),
       all(() => sb.from('leaves').select('*').gte('date', from).lte('date', to)),
-      all(() => sb.from('sales').select('*').gte('date', from).lte('date', to))
+      all(() => sb.from('sales').select('*').gte('date', from).lte('date', to)),
+      all(() => sb.from('load_transfers').select('*').gte('date', from).lte('date', to)).catch(() => [])
     ]);
     const payBy = Object.fromEntries(pay.map((p) => [p.employee_id, p]));
     const employees = emps.map((e) => ({ ...e, ...(payBy[e.id] || {}), id: e.id }));
@@ -45,7 +46,7 @@ export default async function handler(req, res) {
     if (!t.ok || (t.headers.get('content-type') || '').includes('text/html')) {
       throw new Error('เปิดไฟล์แบบฟอร์มไม่ได้ — ตั้งแชร์ไฟล์ Sir in_Data.xlsx เป็น "ทุกคนที่มีลิงก์ดูได้"');
     }
-    const payroll = buildPayroll({ month, periodId, employees, trips, leaves, sales });
+    const payroll = buildPayroll({ month, periodId, employees, trips, leaves, sales, transfers });
     const out = await fillTemplate(Buffer.from(await t.arrayBuffer()), { month, periodId, ...payroll });
 
     const name = `ค่าจ้าง_${month}_งวด${periodId}.xlsx`;
