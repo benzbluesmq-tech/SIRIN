@@ -193,11 +193,17 @@ tr.row-sel td:first-child{border-radius:12px 0 0 12px}tr.row-sel td:last-child{b
 .tbl-wrap thead th{position:sticky;top:0;z-index:2;background:#F3F5FD}
 .tbl-wrap tfoot td{position:sticky;bottom:0;z-index:2}
 
-/* หน้าแรก: วอลเปเปอร์ */
-.wallpaper{min-height:calc(100vh - 80px);display:flex;align-items:center;justify-content:center;padding:24px 8px}
-.wp-card{width:100%;max-width:620px;text-align:center;padding:44px 32px;border-radius:32px;background:#ffffff8c;border:1px solid #fff;box-shadow:0 30px 80px #3a46b52e;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);display:flex;flex-direction:column;gap:6px}
+/* หน้าแรก: เลเยอร์หลัง (รูป) + การ์ดเบลอ */
+.wallpaper{position:relative;min-height:calc(100vh - 80px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 8px}
+.wp-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center}
+.wp-bg.has:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#1b1f4a22,#1b1f4a55)}
+.wp-card{position:relative;z-index:1;width:100%;max-width:620px;text-align:center;padding:44px 32px;border-radius:32px;background:#ffffff59;border:1px solid #ffffffb0;box-shadow:0 30px 80px #1b1f4a40,inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(40px) saturate(160%);backdrop-filter:blur(40px) saturate(160%);display:flex;flex-direction:column;gap:6px}
 .wp-time{margin-top:22px;font-size:64px;font-weight:700;line-height:1;color:var(--pd);letter-spacing:1px}
-.wp-date{font-size:17px;color:#5A6290}
+.wp-date{font-size:17px;color:#3F4778}
 .wp-hi{margin-top:14px;font-weight:600;color:#3A46B5}
-.wp-card small{color:#9AA1C4;margin-top:6px}
+.wp-tools{position:relative;z-index:1;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.wp-btn{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #ffffffc0;background:#ffffff59;color:var(--pd);font-weight:600;font-size:14px;cursor:pointer;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.wp-btn:hover{background:#ffffff99}
+.wp-err{position:relative;z-index:1}
 @media (max-width:560px){.wp-time{font-size:48px}.wp-card{padding:32px 20px}}
+.main>.msg{position:relative;z-index:2}
