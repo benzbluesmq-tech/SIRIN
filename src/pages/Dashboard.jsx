@@ -327,8 +327,6 @@ export default function Dashboard({ months, month, setMonth, version, employees,
           <h1>แดชบอร์ดยอดขาย</h1>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
             {(!canGo || canGo('sales')) && <button type="button" className="btn" onClick={() => goTo?.('sales')}>ดูยอดขาย</button>}
-            {(!canGo || canGo('pay')) && <button type="button" className="btn ghost" onClick={() => goTo?.('pay')}>ค่าเที่ยว &amp; ค่าจ้าง</button>}
-            <button type="button" className={'btn ghost' + (edit ? ' active' : '')} aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? '✓ เสร็จสิ้นการจัดหน้า' : '✏️ จัดหน้า'}</button>
           </div>
         </div>
         <div className="stats" style={{ flex: '0 1 300px', flexDirection: 'column', alignItems: 'stretch' }}>
