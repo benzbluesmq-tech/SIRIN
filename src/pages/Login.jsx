@@ -1,7 +1,6 @@
 import { Logo } from '../ui.jsx';
 import { useState } from 'react';
 import { auth } from '../lib/auth.js';
-import { DEMO } from '../lib/supabase.js';
 
 const box = { width: '100%', maxWidth: 400, background: '#fff', borderRadius: 22, padding: 28, display: 'flex', flexDirection: 'column', gap: 16, boxShadow: '0 20px 60px #0006' };
 
@@ -35,8 +34,8 @@ export default function Login({ onDone, start = 'id' }) {
   return (
     <div style={{ minHeight: '100vh', background: 'radial-gradient(700px 500px at 15% 10%, #8E9CF5aa, transparent 70%), radial-gradient(600px 500px at 90% 90%, #7FE0DEaa, transparent 70%), #E7EAF8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, '--c': '#5B6BE8' }}>
       <form onSubmit={submit} style={box}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <Logo onLight style={{ width: '100%', maxWidth: 240 }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', textAlign: 'center' }}>
+          <Logo onLight style={{ width: '100%', maxWidth: 240, margin: '0 auto', display: 'block' }} />
           <div><b style={{ fontSize: 20 }}>Si-Rin</b><div style={{ fontSize: 13, color: '#7A82A8' }}>ระบบจัดการดูแลภายใน</div></div>
         </div>
 
@@ -44,7 +43,7 @@ export default function Login({ onDone, start = 'id' }) {
 
         {step === 'id' && <>
           <h1 style={{ margin: 0, fontSize: 22 }}>เข้าสู่ระบบ</h1>
-          <label className="field">ไอดีผู้ใช้<input autoCapitalize="none" className="sel" autoComplete="username" value={f.id} onChange={set('id')} placeholder="เช่น Master0001" autoFocus /></label>
+          <label className="field">ไอดีผู้ใช้<input autoCapitalize="none" className="sel" autoComplete="username" value={f.id} onChange={set('id')} autoFocus /></label>
           <label className="field">รหัสผ่าน<input className="sel" type="password" autoComplete="current-password" value={f.pw} onChange={set('pw')} /></label>
         </>}
 
@@ -60,9 +59,6 @@ export default function Login({ onDone, start = 'id' }) {
           {busy ? 'กำลังตรวจสอบ…' : step === 'id' ? 'เข้าสู่ระบบ' : 'บันทึกรหัสใหม่และเข้าใช้'}
         </button>
         {step !== 'id' && <button type="button" className="link" onClick={() => { auth.signOut(); if (start !== 'id') onDone(null); setStep('id'); setMaster(false); setErr(null); }}>กลับไปหน้าแรก</button>}
-        {DEMO && step === 'id' && (
-          <small style={{ color: '#7A82A8' }}>บัญชีตัวอย่าง: <b>Master0001</b> / Sirin@2569 (มาสเตอร์ รหัสชั่วคราว) · <b>Admin0001</b> / Kx7mPq2R (แอดมิน)</small>
-        )}
       </form>
     </div>
   );

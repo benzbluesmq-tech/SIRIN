@@ -18,6 +18,7 @@ export const ACTIONS = {
   leave_add: { icon: '📅', label: 'บันทึกการลา', group: 'data' },
   leave_edit: { icon: '📅', label: 'แก้การลา', group: 'data' },
   leave_delete: { icon: '🗑️', label: 'ลบการลา', group: 'data', warn: true },
+  leave_pdf: { icon: '📄', label: 'ส่งออกใบลา', group: 'data' },
   load_transfer: { icon: '🔀', label: 'โยกค่าโหลด', group: 'data' },
   load_transfer_undo: { icon: '↩️', label: 'ยกเลิกโยกค่าโหลด', group: 'data', warn: true },
   target: { icon: '🎯', label: 'ตั้งเป้าประจำปี', group: 'data' },

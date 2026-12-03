@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { sb, fetchLeavesRange, dateLabel, monthRange, DEMO } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
+import { buildLeavePdf, downloadPdf } from '../lib/leavePdf.js';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 const REASONS = ['ลากิจ', 'ลาป่วย', 'ปิดแพล้น', 'อื่นๆ'];
@@ -24,6 +25,8 @@ export default function Leave({ employees, version }) {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [pick, setPick] = useState(new Set());
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
   const [dept, setDept] = useState('พนักงานขับรถ');
@@ -77,6 +80,21 @@ export default function Leave({ employees, version }) {
   const full = shown.filter((l) => l.kind === 'full').length;
   const half = shown.filter((l) => l.kind === 'half').length;
   const total = shown.reduce((s, l) => s + Number(l.days), 0);
+  const canPdf = (l) => splitNote(l.note).reason !== 'ปิดแพล้น';
+  const pdfRows = shown.filter(canPdf);
+  const picked = pdfRows.filter((l) => pick.has(l.id));
+  const toggle = (id) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const allOn = pdfRows.length > 0 && picked.length === pdfRows.length;
+  const exportPdf = async () => {
+    setPdfBusy(true); setMsg(null);
+    try {
+      const items = picked.map((l) => ({ leave: l, emp: empById[l.employee_id], ...splitNote(l.note) }));
+      const bytes = await buildLeavePdf(items);
+      downloadPdf(bytes, items.length === 1 ? `ใบลา ${items[0].emp?.nickname || ''} ${items[0].leave.date}.pdf` : `ใบลา ${items.length} ฉบับ.pdf`);
+      logActivity('leave_pdf', `ส่งออกใบลา ${items.length} ฉบับ`);
+    } catch (e) { setMsg({ err: true, text: 'สร้างใบลาไม่สำเร็จ: ' + e.message }); }
+    setPdfBusy(false);
+  };
   const rangeLabel = `${dateLabel(range.from)} – ${dateLabel(range.to)}`;
 
   return (
@@ -122,10 +140,18 @@ export default function Leave({ employees, version }) {
         <Select label="พนักงาน" value={listWho} onChange={setListWho}
           options={[['', 'ทุกคน'], ...listStaff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`])]} />
       </section>
-      <Table head={['วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้"
-        foot={[`รวม ${shown.length} รายการ`, `${new Set(shown.map((l) => l.employee_id)).size} คน`, '', '', `${shown.reduce((a, l) => a + Number(l.days), 0)} วัน`, '']}>
+      <section className="card" style={{ padding: '12px 18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+        <b>ส่งออกใบลา (PDF)</b>
+        <small style={{ color: '#7A82A8', flex: '1 1 220px' }}>ติ๊กเลือกรายการในตารางด้านล่าง · รายการ "ปิดแพล้น" ไม่ต้องทำใบลา</small>
+        <button type="button" className="btn" style={{ minHeight: 40 }} disabled={!picked.length || pdfBusy} onClick={exportPdf}>
+          {pdfBusy ? 'กำลังสร้าง…' : `ส่งออกใบลา (${picked.length})`}
+        </button>
+      </section>
+      <Table head={[<input key="all" type="checkbox" aria-label="เลือกทั้งหมด" checked={allOn} onChange={() => setPick(allOn ? new Set() : new Set(pdfRows.map((l) => l.id)))} />, 'วันที่', 'ชื่อ', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน', 'จัดการ']} empty="ไม่มีการลาในช่วงวันที่นี้"
+        foot={['', `รวม ${shown.length} รายการ`, `${new Set(shown.map((l) => l.employee_id)).size} คน`, '', '', `${shown.reduce((a, l) => a + Number(l.days), 0)} วัน`, '']}>
         {shown.map((l) => (
           <tr key={l.id}>
+            <td>{canPdf(l) ? <input type="checkbox" aria-label="เลือกส่งออกใบลา" checked={pick.has(l.id)} onChange={() => toggle(l.id)} /> : <span title="ปิดแพล้น ไม่ต้องทำใบลา" style={{ color: '#B6BCD8' }}>—</span>}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
             <td>{empById[l.employee_id]?.nickname || '—'}</td>
             <td><span className="pill" style={l.kind === 'full' ? { background: '#D1FAE5', color: '#047857' } : { background: '#FEF3C7', color: '#B45309' }}>

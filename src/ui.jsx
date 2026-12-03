@@ -46,7 +46,7 @@ export function Table({ head, children, empty, colSpan, foot }) {
   return (
     <section className="card tbl-wrap">
       <table>
-        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>
           {isEmpty ? <tr><td className="empty" colSpan={colSpan || head.length}>{empty || 'ไม่มีข้อมูล'}</td></tr> : rows}
         </tbody>
