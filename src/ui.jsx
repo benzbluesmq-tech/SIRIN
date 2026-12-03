@@ -1,9 +1,11 @@
 import { monthLabel } from './lib/supabase.js';
-import logoImg from './assets/logo.png';
+import logoLight from './assets/logo.png';
+import logoDark from './assets/logo-dark.png';
 
 // โลโก้ สิระชัยกรุ๊ป
-export function Logo({ style }) {
-  return <img className="logo-img" src={logoImg} alt="สิระชัยกรุ๊ป SRC Sirachai-Group" style={style} />;
+// พื้นเข้ม (เมนู) ใช้ตัวอักษรไทยสีขาว · พื้นสว่าง (หน้าล็อกอิน) ใช้สีดำตามต้นฉบับ
+export function Logo({ style, onLight }) {
+  return <img className="logo-img" src={onLight ? logoLight : logoDark} alt="สิระชัยกรุ๊ป SRC Sirachai-Group" style={style} />;
 }
 
 export function Banner({ kicker, title, stats }) {
