@@ -60,6 +60,10 @@ export function matchEmployee(name, employees) {
 
 export async function fetchTrips(month) {
   const [from, to] = monthRange(month);
+  return fetchTripsRange(from, to);
+}
+
+export async function fetchTripsRange(from, to) {
   const out = [];
   for (let i = 0; ; i += 1000) {
     const { data, error } = await sb.from('trips').select('*').gte('date', from).lte('date', to)

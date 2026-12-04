@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { monthLabel } from './lib/supabase.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { monthLabel, monthRange } from './lib/supabase.js';
 import logoLight from './assets/logo.png';
 import logoDark from './assets/logo-dark.png';
 
@@ -37,6 +37,29 @@ export function Select({ label, value, onChange, options }) {
 export function MonthSelect({ months, value, onChange }) {
   const opts = months.length ? months.map((m) => [m, monthLabel(m)]) : [['', 'ยังไม่มีข้อมูล']];
   return <Select label="เดือน" value={value} onChange={onChange} options={opts} />;
+}
+
+// ช่วงวันที่ เริ่มต้น = เดือนล่าสุดที่มีข้อมูล
+export function useDateRange(month) {
+  const [range, setRange] = useState(() => (month ? { from: monthRange(month)[0], to: monthRange(month)[1] } : { from: '', to: '' }));
+  useEffect(() => { if (month && !range.from) { const [from, to] = monthRange(month); setRange({ from, to }); } }, [month]);
+  return [range, setRange];
+}
+// true เมื่อช่วงคือ 1 ถึงสิ้นเดือนพอดี -> คืนเดือน 'YYYY-MM'
+export const fullMonthOf = ({ from, to }) => {
+  if (!from || !to) return null;
+  const m = from.slice(0, 7); const [a, b] = monthRange(m);
+  return from === a && to === b ? m : null;
+};
+
+export function DateRange({ value, onChange }) {
+  const set = (k) => (e) => e.target.value && onChange({ ...value, [k]: e.target.value });
+  return (
+    <>
+      <label className="field">ตั้งแต่วันที่<input type="date" className="sel" value={value.from} max={value.to || undefined} onChange={set('from')} /></label>
+      <label className="field">ถึงวันที่<input type="date" className="sel" value={value.to} min={value.from || undefined} onChange={set('to')} /></label>
+    </>
+  );
 }
 
 // foot: แถวรวมท้ายตาราง — array ยาวเท่า head (ช่องว่างใส่ '') แสดงเมื่อมีข้อมูล

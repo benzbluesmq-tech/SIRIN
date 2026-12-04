@@ -36,6 +36,9 @@ export async function buildLeavePdf(items, issued = new Date().toLocaleDateStrin
     const last = name.length > 1 ? name[name.length - 1] : '';
     const prefixless = first.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '');
 
+    // ท้ายกระดาษ: แก้ชื่อบริษัท (ปิดของเดิมแล้วเขียนใหม่ ตัวหนา)
+    page.drawRectangle({ x: 58, y: H - 782.9, width: 110, height: 14.2, color: rgb(1, 1, 1) });
+    for (const dx of [0, 0.35]) page.drawText('บริษัท สิระชัย กรุ๊ป จำกัด', { x: 62.4 + dx, y: H - 779.2, size: 10, font, color: rgb(0.1, 0.1, 0.1) });
     const t = parts(issued);
     put(t.d, 282, 156.5, 36); put(MONTHS[t.m], 356, 156.5, 90); put(t.y, 488, 156.5, 42);
     put(prefixless, 230, 224.5, 122); put(last, 408, 224.5, 122);

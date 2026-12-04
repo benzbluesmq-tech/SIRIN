@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import YearTarget from './YearTarget.jsx';
-import { fetchSales, fetchLeaves, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
+import { fetchSalesRange, fetchLeavesRange, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
 import { commission, salesWage } from '../lib/commission.js';
-import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
+import { Banner, Select, Table, DateRange, useDateRange, fullMonthOf } from '../ui.jsx';
 
 function MoneyCard({ label, value, hint, bg, fg, solid }) {
   return (
@@ -44,22 +44,25 @@ function mergeJobs(list) {
   });
 }
 
-export default function Sales({ employees, months, month, setMonth, version, can, me }) {
-  const money = can ? can('sales_pay') : true;
+export default function Sales({ employees, month: lastMonth, version, can, me }) {
+  const [range, setRange] = useDateRange(lastMonth);
+  const month = fullMonthOf(range); // ค่าคอม/เงินเดือนคิดรายเดือน: แสดงเมื่อเลือก 1 ถึงสิ้นเดือน
+  const money = (can ? can('sales_pay') : true) && !!month;
+  const lockedPay = (can ? can('sales_pay') : true) && !month;
   const [sales, setSales] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(false);
   const [who, setWho] = useState('');
 
   useEffect(() => {
-    if (!month) return;
+    if (!range.from || !range.to || range.from > range.to) return;
     let live = true;
     setLoading(true);
-    Promise.all([fetchSales(month), fetchLeaves(month)])
+    Promise.all([fetchSalesRange(range.from, range.to), fetchLeavesRange(range.from, range.to)])
       .then(([s, l]) => { if (live) { setSales(s); setLeaves(l); } })
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [month, version]);
+  }, [range.from, range.to, version]);
 
   // รวมยอดรายพนักงานขาย (จับคู่ชื่อในชีตกับข้อมูลพนักงาน)
   const people = useMemo(() => {
@@ -88,22 +91,24 @@ export default function Sales({ employees, months, month, setMonth, version, can
   const totQueue = rows.reduce((s, r) => s + Number(r.queue), 0);
   const totSales = rows.reduce((s, r) => s + Number(r.total || 0), 0);
 
-  const wage = sel ? salesWage({ month, emp: sel.emp, leaves: leaves.filter((l) => l.employee_id === sel.emp?.id) }) : null;
-  const net = sel ? wage.base + sel.com.amount - wage.social : 0;
+  const wage = sel && month ? salesWage({ month, emp: sel.emp, leaves: leaves.filter((l) => l.employee_id === sel.emp?.id) }) : null;
+  const net = wage ? wage.base + sel.com.amount - wage.social : 0;
   const pct = sel ? Math.min(100, (sel.queue / sel.com.threshold) * 100) : 0;
 
   return (
     <>
-      <Banner kicker={`ยอดขายและค่าคอมมิชชั่น · ${monthLabel(month)}`} title="ยอดขาย"
+      <Banner kicker={`ยอดขาย · ${dateLabel(range.from)} – ${dateLabel(range.to)}`} title="ยอดขาย"
         stats={[['ยอดขายรวม', `${baht(totSales)} ฿`], ['คิวรวม', q(totQueue)], ['จำนวนงาน', merged.length]]} />
       <section className="card filters">
-        <MonthSelect months={months} value={month} onChange={setMonth} />
+        <DateRange value={range} onChange={setRange} />
         <Select label="พนักงานขาย" value={who} onChange={setWho}
           options={[['', 'ทั้งหมด'], ...people.map((p) => [p.key, p.emp ? `${p.key} · ${p.emp.full_name.replace('นาย ', '').replace('นาง ', '').replace('นางสาว ', '')}` : p.key])]} />
       </section>
 
+      {lockedPay && <div className="msg" style={{ background: '#EEF0FB', color: '#5A6290' }}>ค่าคอม / เงินเดือน คิดเป็นรายเดือน · เลือกวันที่ 1 ถึงสิ้นเดือนเพื่อดู</div>}
+
       {!who && (
-        <Table head={money ? ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น'] : ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายเดือนนี้'}
+        <Table head={money ? ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น'] : ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายในช่วงนี้'}
           foot={[`รวม ${people.length} คน`, people.reduce((a, p) => a + p.jobs, 0), `${q(people.reduce((a, p) => a + p.queue, 0))} คิว`, `${baht(people.reduce((a, p) => a + p.total, 0))} ฿`, ...(money ? [`${baht(people.reduce((a, p) => a + p.com.amount, 0))} ฿`] : [])]}>
           {people.map((p) => (
             <tr key={p.key} style={{ cursor: 'pointer' }} onClick={() => setWho(p.key)}>
@@ -119,12 +124,12 @@ export default function Sales({ employees, months, month, setMonth, version, can
         </Table>
       )}
 
-      {sel && !money && <div className="msg" style={{ background: '#EEF0FB', color: '#5A6290' }}>🔒 ค่าคอม / เงินเดือน ดูได้เฉพาะผู้มีสิทธิ์ข้อมูลค่าจ้าง</div>}
+      {sel && !money && !lockedPay && <div className="msg" style={{ background: '#EEF0FB', color: '#5A6290' }}>🔒 ค่าคอม / เงินเดือน ดูได้เฉพาะผู้มีสิทธิ์ข้อมูลค่าจ้าง</div>}
       {sel && money && (
         <>
           <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 14 }}>
-              <b>คิวรวมเดือนนี้ {q(sel.queue)} คิว</b>
+              <b>คิวรวม {monthLabel(month)} {q(sel.queue)} คิว</b>
               <span style={{ color: '#7A82A8' }}>เกณฑ์ค่าคอม {sel.com.threshold} คิว · ส่วนที่เกินจ่ายคิวละ {sel.com.rate} ฿</span>
             </div>
             <div style={{ height: 14, borderRadius: 999, background: '#E6E9FB', overflow: 'hidden' }}>
@@ -174,7 +179,7 @@ export default function Sales({ employees, months, month, setMonth, version, can
           </tr>
         ))}
       </Table>
-      <YearTarget year={Number((month || new Date().toISOString()).slice(0, 4))} employees={employees || []} version={version} isMaster={me?.role === 'master'} />
+      <YearTarget year={Number((range.to || lastMonth || new Date().toISOString()).slice(0, 4))} employees={employees || []} version={version} isMaster={me?.role === 'master'} />
     </>
   );
 }

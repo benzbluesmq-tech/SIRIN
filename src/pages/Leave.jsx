@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sb, fetchLeavesRange, dateLabel, monthRange, DEMO } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
-import { Banner, Select, Table } from '../ui.jsx';
+import { Banner, Select, Table, DateRange } from '../ui.jsx';
 import { buildLeavePdf, downloadPdf } from '../lib/leavePdf.js';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -165,12 +165,7 @@ export default function Leave({ employees, version }) {
         {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       </section>
       <section className="card filters">
-        <label className="field">ตั้งแต่วันที่
-          <input type="date" className="sel" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} />
-        </label>
-        <label className="field">ถึงวันที่
-          <input type="date" className="sel" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
-        </label>
+        <DateRange value={range} onChange={setRange} />
         <Select label="แผนก" value={listDept} onChange={(v) => { setListDept(v); setListWho(''); }} options={[['', 'ทุกแผนก'], ...DEPTS.map((d) => [d, d])]} />
         <Select label="พนักงาน" value={listWho} onChange={setListWho}
           options={[['', 'ทุกคน'], ...listStaff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`])]} />
