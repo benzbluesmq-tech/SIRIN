@@ -1,0 +1,38 @@
+.ps-overlay{position:fixed;inset:0;z-index:1000;overflow:auto;background:#1e2140e6;padding:12px}
+.ps-bar{display:flex;justify-content:center;gap:10px;margin-bottom:12px}
+.ps-zoom{width:794px;margin:0 auto}
+.ps-sheet{width:794px;height:1120px;box-sizing:border-box;padding:40px 56px;background:#fff;color:#111827;font-family:'Noto Sans Thai',Loma,sans-serif;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:13px;overflow:hidden}
+.ps-head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #14306b;padding-bottom:12px}
+.ps-head img{width:210px;height:80px;object-fit:contain}
+.ps-head div{text-align:right}
+.ps-head h1{margin:0;font-size:26px;color:#14306b;-webkit-text-fill-color:#14306b;background:none}
+.ps-head b{letter-spacing:2px}
+.ps-date{text-align:right}
+.ps-line{display:inline-block;border-bottom:1px dotted #555;min-height:19px;text-align:center;vertical-align:bottom;font-weight:600}
+.ps-field{display:flex;align-items:flex-end;gap:8px;min-height:28px}
+.ps-field>span:first-child{white-space:nowrap}
+.ps-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.ps-tables{column-gap:14px}
+.ps-sheet table{width:100%;border-collapse:collapse;border:1px solid #14306b;table-layout:fixed;font-size:13px}
+.ps-sheet th{background:#14306b;color:#fff;text-align:left;padding:6px 8px;border:0;font-size:13px}
+.ps-sheet th+th{width:96px;text-align:right}
+.ps-sheet td{border:0;border-bottom:1px solid #c9ced8;padding:0 8px;height:30px;color:#111827;background:none}
+.ps-sheet td+td{border-left:1px solid #c9ced8;text-align:right}
+.ps-sheet .ps-total td{font-weight:700;background:#eef1f7}
+.ps-net{display:flex;justify-content:space-between;align-items:center;border:2px solid #14306b;padding:12px 16px;font-size:16px}
+.ps-net b{font-size:18px;color:#14306b}
+.ps-pay{display:flex;gap:18px;align-items:flex-end}
+.ps-pay>span{display:flex;align-items:center;gap:6px}
+.ps-pay i{width:12px;height:12px;border:1.5px solid #111}
+.ps-signs{margin-top:20px}
+.ps-sign{display:flex;flex-direction:column;gap:6px;text-align:center}
+.ps-sheet footer{margin-top:auto;border-top:1px solid #c9ced8;padding-top:8px;font-size:12px}
+@media print{
+  @page{size:A4;margin:0}
+  body:has(.ps-overlay){margin:0;padding:0;background:#fff!important}
+  body:has(.ps-overlay)>*:not(.ps-overlay){display:none!important}
+  .ps-overlay{position:static;overflow:visible;padding:0;background:#fff}
+  .ps-bar{display:none}
+  .ps-zoom{zoom:1!important;margin:0}
+  .ps-sheet,.ps-sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

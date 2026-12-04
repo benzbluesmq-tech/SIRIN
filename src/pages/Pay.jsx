@@ -4,6 +4,7 @@ import { logActivity } from '../lib/activity.js';
 import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
 import { useTrips, driverList } from './Drivers.jsx';
+import Payslip from '../Payslip.jsx';
 
 function MoneyCard({ label, value, hint, bg, fg, solid }) {
   return (
@@ -75,6 +76,7 @@ function DriverPay({ employees, months, month, setMonth, version, deptSelect }) 
           คิดแบบค่าเที่ยวขั้นต่ำ · มี {r.minTrips} เที่ยวที่คิวไม่เกิน {emp.mix_max_queue} คิว (จ่าย {emp.mix_rate} ฿) จากทั้งหมด {r.tripCount} เที่ยว
         </div>
       )}
+      {r && <Payslip emp={emp} r={r} month={month} periodId={Number(period)} />}
       <Table head={curMode === 'min' ? ['วันที่', 'จำนวนเที่ยว', 'เที่ยวขั้นต่ำ', 'คิว', 'จำนวนเงิน'] : ['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน']} empty="ไม่มีเที่ยววิ่งในงวดนี้"
         foot={curMode === 'min'
           ? [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, `${r?.minTrips ?? 0} เที่ยว`, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`]
@@ -166,6 +168,7 @@ function LoaderPay({ employees, months, month, setMonth, version, deptSelect }) 
           ⚠️ มี {r.conflicts} วันที่ {emp.nickname} ลาแต่ยังได้ค่าโหลด (แถวสีเหลือง) · กด "โยก" แล้วเลือกคนที่มาโหลดแทน
         </div>
       )}
+      {r && <Payslip emp={emp} r={r} month={month} periodId={Number(period)} />}
       {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       <Table head={['วันที่', 'งาน', 'คิว', 'จำนวนคัน', 'จำนวนเงิน', 'โยกค่าโหลด']} empty="ไม่มีงานโหลดในงวดนี้ (ต้องมีไฟล์ตารางงานของเดือนนี้)"
         foot={[`รวม ${new Set(paid.map((d) => d.date)).size} วัน`, paid.reduce((a, d) => a + d.jobs, 0), paid.reduce((a, d) => a + d.queue, 0).toLocaleString('th-TH'), `${r?.trucks ?? 0} คัน`, `${baht(r?.fee)} ฿`, r?.outCount || r?.inCount ? `โยกออก ${r.outCount} · รับ ${r.inCount}` : '']}>
@@ -237,6 +240,7 @@ function ShovelPay({ employees, months, month, setMonth, version, deptSelect }) 
           <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#4F5FD8" solid />
         </div>
       )}
+      {r && <Payslip emp={emp} r={r} month={month} periodId={Number(period)} />}
       <Table head={['วันที่ลา', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน']} empty={r?.salaried ? 'ไม่มีการลาในงวดนี้' : 'ไม่มีการลาในงวดนี้ · คิดค่าแรงเต็มทุกวัน'}
         foot={[`รวม ${r?.leaves.length ?? 0} รายการ`, '', '', `${r?.leaveDays ?? 0} วัน`]}>
         {(r?.leaves || []).map((l) => (
