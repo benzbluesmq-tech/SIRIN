@@ -41,6 +41,9 @@ async function myProfile() {
   return data || null;
 }
 
+// เก็บสำเนารหัสใหม่ไว้ให้มาสเตอร์ดู (เฉพาะมาสเตอร์ที่เปลี่ยนรหัสเองได้) — ไม่สำเร็จก็ไม่ให้การเปลี่ยนรหัสล้ม
+const remember = (password) => api('/api/users', { action: 'remember', password }).catch(() => {});
+
 // ---------- บัญชีจำลอง (พรีวิว) ----------
 const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
 const demo = {
@@ -104,6 +107,7 @@ export const auth = {
     const { error } = await sb.auth.updateUser({ password: pw });
     if (error) throw new Error(error.message);
     await sb.rpc('password_changed');
+    await remember(pw);
     return { step: 'done', user: await myProfile() };
   },
 
@@ -144,12 +148,13 @@ export const auth = {
     if (e1) throw new Error('รหัสผ่านเดิมไม่ถูกต้อง');
     const { error } = await sb.auth.updateUser({ password: newPw });
     if (error) throw new Error(error.message);
+    await remember(newPw);
   },
 
   // ---------- มาสเตอร์เท่านั้น ----------
   listUsers: async () => {
     if (!DEMO) return api('/api/users');
-    await wait(200); return demo.users.map(pub);
+    await wait(200); return demo.users.map((u) => ({ ...pub(u), password: u.password }));
   },
   // มาสเตอร์ตั้งไอดีและรหัสผ่านเอง -> คืน { login_id, password } ไว้คัดลอกไปแจก
   addUser: async ({ login_id, password, role, email }) => {

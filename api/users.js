@@ -1,7 +1,8 @@
 // /api/users — จัดการผู้ใช้ (มาสเตอร์เท่านั้น)
 // GET               -> รายชื่อผู้ใช้
-// POST { action }   -> create | reset | perms | logout | delete
-import { admin, requireUser, adminEmail, body, logEvent } from './_lib/auth.js';
+// POST { action }   -> create | reset | perms | logout | delete | remember
+import { admin, anon, requireUser, adminEmail, body, logEvent } from './_lib/auth.js';
+import { savePassword, unseal } from './_lib/secrets.js';
 
 const okPassword = (p) => typeof p === 'string' && p.length >= 6 && p.length <= 72;
 
@@ -18,7 +19,15 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const { data, error } = await sb.from('profiles').select('*').order('created_at');
       if (error) throw new Error(error.message);
-      return res.json(data.map((p) => ({ ...p, online: !!p.last_seen && Date.now() - new Date(p.last_seen) < ONLINE_MS })));
+      const { data: secrets, error: e1 } = await sb.from('user_secrets').select('id, secret');
+      const saved = new Map((secrets || []).map((s) => [s.id, s.secret]));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(data.map((p) => ({
+        ...p,
+        online: !!p.last_seen && Date.now() - new Date(p.last_seen) < ONLINE_MS,
+        password: saved.has(p.id) ? unseal(saved.get(p.id), p.id) : null,
+        no_store: !!e1 // ยังไม่ได้รัน migration-passwords.sql
+      })));
     }
 
     const b = body(req);
@@ -29,6 +38,14 @@ export default async function handler(req, res) {
     }
 
     switch (b.action) {
+      // มาสเตอร์เปลี่ยนรหัสตัวเองแล้ว -> ตรวจว่าเป็นรหัสจริง แล้วเก็บสำเนา
+      case 'remember': {
+        const email = me.profile.email || adminEmail(me.profile.login_id);
+        const { error } = await anon().auth.signInWithPassword({ email, password: String(b.password || '') });
+        if (error) return res.status(400).json({ error: 'รหัสผ่านไม่ถูกต้อง' });
+        await savePassword(sb, me.profile.id, b.password);
+        return res.json({ ok: true });
+      }
       case 'create': {
         const login_id = String(b.login_id || '').trim();
         if (!/^[A-Za-z0-9_.-]{3,30}$/.test(login_id)) return res.status(400).json({ error: 'ไอดีใช้ได้เฉพาะอังกฤษ/ตัวเลข 3–30 ตัว' });
@@ -45,6 +62,7 @@ export default async function handler(req, res) {
           perms: role === 'admin' ? DEFAULT_ADMIN_PERMS : {}, must_change: role === 'master'
         });
         if (e2) { await sb.auth.admin.deleteUser(data.user.id); throw new Error(e2.message); }
+        await savePassword(sb, data.user.id, password);
         await logEvent(me.profile, 'user_add', `${login_id} (${role === 'master' ? 'มาสเตอร์' : 'แอดมิน'})`);
         return res.json({ login_id, password });
       }
@@ -54,6 +72,7 @@ export default async function handler(req, res) {
         const { error } = await sb.auth.admin.updateUserById(target.id, { password });
         if (error) throw new Error(error.message);
         await sb.from('profiles').update({ force_logout_at: new Date().toISOString(), must_change: target.role === 'master' }).eq('id', target.id);
+        await savePassword(sb, target.id, password);
         await logEvent(me.profile, 'user_reset', target.login_id);
         return res.json({ login_id: target.login_id, password });
       }

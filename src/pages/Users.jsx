@@ -16,6 +16,7 @@ export default function Users({ me }) {
   const [pwFor, setPwFor] = useState(null); // id ของผู้ใช้ที่กำลังตั้งรหัสใหม่
   const [pwNew, setPwNew] = useState('');
   const [show, setShow] = useState(false);
+  const [seen, setSeen] = useState({}); // id ที่กดแสดงรหัสอยู่
   const load = () => auth.listUsers().then(setUsers).catch((e) => setMsg({ err: true, text: e.message }));
   useEffect(() => { load(); }, []);
 
@@ -67,7 +68,7 @@ export default function Users({ me }) {
         <section className="card" style={{ padding: 20, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, border: '2px solid #5B6BE8', background: '#F5F6FF' }} role="status">
           <div style={{ flex: '1 1 260px' }}>
             <b>ตั้งรหัสให้ {cred.login_id} แล้ว</b>
-            <div style={{ fontSize: 13, color: '#5A6290' }}>คัดลอกไปแจกได้เลย ปิดแล้วจะดูรหัสนี้อีกไม่ได้ (ตั้งรหัสใหม่ได้ทุกเมื่อ)</div>
+            <div style={{ fontSize: 13, color: '#5A6290' }}>คัดลอกไปแจกได้เลย ดูย้อนหลังได้ในตารางด้านล่าง</div>
           </div>
           <code style={{ fontSize: 18, padding: '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid #C7CEF7' }}>
             ไอดี <b>{cred.login_id}</b> · รหัส <b>{cred.password}</b>
@@ -79,11 +80,19 @@ export default function Users({ me }) {
 
       {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')} role="status">{msg.text}</div>}
 
-      <Table head={['ไอดี', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้"
-        foot={[`รวม ${users.length} ผู้ใช้`, `มาสเตอร์ ${users.filter((u) => u.role === 'master').length} · แอดมิน ${users.filter((u) => u.role === 'admin').length}`, `ออนไลน์ ${users.filter((u) => u.online).length}`, '', '']}>
+      {users.some((u) => u.no_store) && <div className="msg err">ยังดูรหัสผ่านไม่ได้: ต้องรันไฟล์ supabase/migration-passwords.sql ใน Supabase ก่อน</div>}
+
+      <Table head={['ไอดี', 'รหัสผ่าน', 'ระดับ', 'สถานะ', 'ใช้งานล่าสุด', 'จัดการ']} empty="ยังไม่มีผู้ใช้"
+        foot={[`รวม ${users.length} ผู้ใช้`, '', `มาสเตอร์ ${users.filter((u) => u.role === 'master').length} · แอดมิน ${users.filter((u) => u.role === 'admin').length}`, `ออนไลน์ ${users.filter((u) => u.online).length}`, '', '']}>
         {users.map((u) => [
           <tr key={u.id}>
             <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{u.login_id}{u.id === me.id && <span className="pill" style={{ marginLeft: 6, background: '#E6E9FB', color: '#3A46B5' }}>คุณ</span>}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>
+              {u.password ? <>
+                <code>{seen[u.id] ? u.password : '••••••'}</code>
+                <button type="button" className="link" onClick={() => setSeen({ ...seen, [u.id]: !seen[u.id] })}>{seen[u.id] ? 'ซ่อน' : 'แสดง'}</button>
+              </> : <small style={{ color: '#7A82A8' }}>รอล็อกอินครั้งถัดไป</small>}
+            </td>
             <td><span className="pill" style={u.role === 'master' ? { background: '#1F2455', color: '#fff' } : { background: '#EEF0FB', color: '#262C5E' }}>{u.role === 'master' ? 'มาสเตอร์' : 'แอดมิน'}</span></td>
             <td style={{ whiteSpace: 'nowrap' }}><i className="dot" style={{ background: u.online ? '#10B981' : '#9AA1C4' }} />{u.online ? 'ออนไลน์' : u.must_change ? 'ยังไม่เคยเข้า' : 'ออฟไลน์'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{timeLabel(u.last_seen)}</td>
@@ -96,7 +105,7 @@ export default function Users({ me }) {
           </tr>,
           pwFor === u.id && (
             <tr key={u.id + '-pw'}>
-              <td colSpan={5} style={{ background: '#F5F6FF' }}>
+              <td colSpan={6} style={{ background: '#F5F6FF' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
                   <label className="field" style={{ flex: '0 1 300px' }}>รหัสผ่านใหม่ของ {u.login_id} (อย่างน้อย 6 ตัว)
                     <input className="sel" type="text" autoComplete="new-password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} autoFocus />
@@ -109,7 +118,7 @@ export default function Users({ me }) {
           ),
           open === u.id && (
             <tr key={u.id + '-p'}>
-              <td colSpan={5} style={{ background: '#F5F6FF' }}><PermEditor u={u} toggle={toggle} /></td>
+              <td colSpan={6} style={{ background: '#F5F6FF' }}><PermEditor u={u} toggle={toggle} /></td>
             </tr>
           )
         ])}
