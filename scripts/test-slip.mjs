@@ -19,6 +19,7 @@ const r = calcPay({ month: '2026-11', periodId: 3, emp, trips, leaves: [] });
 const s = slipData({ emp, r, month: '2026-11', periodId: 3 });
 assert.deepEqual(s.earn[0], ['ค่าจ้าง (วันทำงาน 30 วัน)', 12000]);
 assert.deepEqual(s.earn[1], ['ค่าเที่ยว (1 เที่ยว)', 90]);
+assert.deepEqual(s.deduct.slice(0, 2).map((x) => x[0]), ['ประกันสังคม', 'หัก 3%']);
 assert.equal(s.totalEarn - s.totalDeduct, r.net);
 assert.equal(s.note, 'งวด 3 · 21–30 พ.ย. 2569');
 

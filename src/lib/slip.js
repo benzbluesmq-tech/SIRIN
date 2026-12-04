@@ -43,8 +43,8 @@ export function slipData({ emp, r, month, periodId }) {
     ['', null]
   ];
   const deduct = [
-    ['หัก 3%', r.tax],
-    ['ประกันสังคม', r.social || null],
+    ['ประกันสังคม', r.social || null], // แถวเดียวกับค่าจ้าง
+    ['หัก 3%', r.tax], // แถวเดียวกับค่าเที่ยว
     ['เบิกล่วงหน้า', null],
     ['เงินกู้ / ผ่อนชำระ', null],
     ['ขาดงาน / มาสาย', null],
