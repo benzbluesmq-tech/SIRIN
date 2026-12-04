@@ -63,15 +63,20 @@ function Sheet({ s }) {
   );
 }
 
-export default function Payslip({ emp, r, month, periodId }) {
+// เปิดให้เฉพาะมาสเตอร์ก่อน
+export default function Payslip({ me, people, who, onWho, emp, r, month, periodId }) {
   const [open, setOpen] = useState(false);
   const zoom = Math.min(1, (window.innerWidth - 24) / 794);
+  if (me?.role !== 'master') return null;
   return (
     <>
       <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>🧾 สลิปเงินเดือน</button>
       {open && createPortal(
         <div className="ps-overlay" role="dialog" aria-label="สลิปเงินเดือน">
           <div className="ps-bar">
+            <select className="ps-who" aria-label="เลือกพนักงาน" value={who} onChange={(e) => onWho(e.target.value)}>
+              {people.map((p) => <option key={p.id} value={p.nickname}>{p.nickname} · {p.full_name}</option>)}
+            </select>
             <button type="button" className="btn" onClick={() => window.print()}>พิมพ์ / บันทึก PDF</button>
             <button type="button" className="btn ghost" onClick={() => setOpen(false)}>ปิด</button>
           </div>

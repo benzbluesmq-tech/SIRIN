@@ -1,5 +1,6 @@
 .ps-overlay{position:fixed;inset:0;z-index:1000;overflow:auto;background:#1e2140e6;padding:12px}
-.ps-bar{display:flex;justify-content:center;gap:10px;margin-bottom:12px}
+.ps-who{flex:1 1 100%;max-width:420px;min-height:44px;border-radius:12px;border:0;padding:0 12px;font:inherit}
+.ps-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:12px}
 .ps-zoom{width:794px;margin:0 auto}
 .ps-sheet{width:794px;height:1120px;box-sizing:border-box;padding:40px 56px;background:#fff;color:#111827;font-family:'Noto Sans Thai',Loma,sans-serif;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:13px;overflow:hidden}
 .ps-head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #14306b;padding-bottom:12px}
