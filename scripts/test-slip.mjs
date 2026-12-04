@@ -25,7 +25,7 @@ assert.equal(s.note, 'งวด 3 · 21–30 พ.ย. 2569');
 
 const l = calcLoadPay({ month: '2026-11', periodId: 1, emp: { trip_rate: 10 }, sales: [{ date: '2026-11-02', drivers: '1.2', queue: 3 }], leaves: [] });
 const ls = slipData({ emp: { department: 'พนักงานโหลด', plant: 1 }, r: l, month: '2026-11', periodId: 1 });
-assert.deepEqual(ls.earn[2], ['ค่าขึ้นของ (2 คัน)', 20]);
+assert.deepEqual(ls.earn[2], ['ค่าโหลด (2 เที่ยว)', 20]);
 assert.equal(ls.earn[1][1], null);
 assert.equal(ls.branch, 'แพล้น 1');
 assert.equal(ls.net, l.net);

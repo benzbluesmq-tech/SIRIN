@@ -36,7 +36,7 @@ export function slipData({ emp, r, month, periodId }) {
   const earn = [
     [wageLabel, hasWage ? r.wage : null],
     [driver ? `ค่าเที่ยว (${r.tripCount} เที่ยว)` : 'ค่าเที่ยว', driver ? r.fee : null],
-    [loader ? `ค่าขึ้นของ (${r.trucks} คัน)` : 'ค่าขึ้นของ', loader ? r.fee : null],
+    [loader ? `ค่าโหลด (${r.trucks} เที่ยว)` : 'ค่าโหลด', loader ? r.fee : null],
     ['ค่าล่วงเวลา', null],
     ['เบี้ยเลี้ยง / โบนัส', null],
     ['รายได้อื่น ๆ', null],
