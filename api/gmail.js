@@ -80,7 +80,7 @@ export default async function handler(req, res) {
       const senders = {};
       for (const r of rows || []) {
         const k = senderKey(r.sender);
-        const s = senders[k] || (senders[k] = { sender: k, name: String(r.sender).replace(/<.*>/, '').trim(), topics: {} });
+        const s = senders[k] || (senders[k] = { sender: k, name: String(r.sender).replace(/<.*>/, '').replace(/"/g, '').trim(), topics: {} });
         for (const f of r.files || []) if (!s.topics[f.no]) s.topics[f.no] = String(f.name).replace(/\.pdf$/i, '').replace(/^\d+\.\s*/, '').replace(/\s*\d+\.\d+\.\d+\s*$/, '').trim();
       }
       const hidden = Object.fromEntries((set || []).map((x) => [x.sender, x.hidden || []]));

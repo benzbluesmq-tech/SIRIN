@@ -3,7 +3,7 @@ import { authFetch, dateLabel } from '../lib/supabase.js';
 import { Banner, DateRange, Select } from '../ui.jsx';
 
 const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const shortName = (s) => String(s || '').replace(/<.*>/, '').trim() || s;
+const shortName = (s) => String(s || '').replace(/<.*>/, '').replace(/"/g, '').trim() || s;
 
 async function getJson(url, opts) {
   const r = await authFetch(url, opts);
