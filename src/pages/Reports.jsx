@@ -7,11 +7,12 @@ export default function Reports({ me, version }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
   const [off, setOff] = useState({}); // { [messageId]: { [fileNo]: true } } = ไม่ได้ติ๊ก
 
   const load = async () => {
     const r = await authFetch('/api/gmail');
-    const j = await r.json();
+    const j = await r.json().catch(() => ({ error: 'โหลดไม่สำเร็จ' }));
     if (!r.ok) throw new Error(j.error || 'โหลดไม่สำเร็จ');
     setRows(j);
   };
@@ -23,11 +24,13 @@ export default function Reports({ me, version }) {
   }, [version]);
 
   const sync = async () => {
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setNote('');
     try {
       const r = await authFetch('/api/gmail', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({ error: 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง ลองใหม่อีกครั้ง' }));
       if (!r.ok) throw new Error(j.error || 'ดึงไม่สำเร็จ');
+      setNote(j.pending ? 'กำลังดึงอยู่เบื้องหลัง ไฟล์จะทยอยขึ้นภายในไม่กี่นาที (กดรีเฟรชรายการได้)'
+        : `ดึงเสร็จ · พบ ${j.found} อีเมล · ใหม่ ${j.saved} ฉบับ`);
       await load();
     } catch (e) { setErr(e.message); }
     finally { setBusy(false); }
@@ -45,7 +48,9 @@ export default function Reports({ me, version }) {
         <strong>ข้อมูลจากอีเมล</strong>
         <span>ดึงอัตโนมัติทุกวัน 20:00 น.</span>
         <button type="button" className="btn" disabled={busy} onClick={sync}>{busy ? 'กำลังดึง…' : 'ดึงตอนนี้'}</button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => load().catch((e) => setErr(e.message))}>รีเฟรชรายการ</button>
       </section>
+      {note && <div className="msg">{note}</div>}
       {err && <div className="msg err">{err}</div>}
       {rows && rows.length === 0 && <div className="msg">ยังไม่มีรายงาน</div>}
 

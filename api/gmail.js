@@ -67,10 +67,22 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const url = process.env.GMAIL_SCRIPT_URL;
       if (!url || !pushSecret) return res.status(500).json({ error: 'ยังไม่ได้ตั้งค่า GMAIL_SCRIPT_URL / GMAIL_PUSH_SECRET ใน Vercel' });
-      const r = await fetch(`${url}?key=${encodeURIComponent(pushSecret)}`, { redirect: 'follow' });
-      const text = await r.text();
+      // Apps Script ทำงานต่อเองแม้เราเลิกรอ -> รอไม่เกิน 45 วินาที แล้วตอบว่ากำลังดึงอยู่เบื้องหลัง
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 45000);
       let result;
-      try { result = JSON.parse(text); } catch { result = { error: 'Apps Script ตอบกลับไม่ถูกต้อง' }; }
+      try {
+        const r = await fetch(`${url}?key=${encodeURIComponent(pushSecret)}`, { redirect: 'follow', signal: ctrl.signal });
+        const text = await r.text();
+        try { result = JSON.parse(text); } catch { result = { error: 'Apps Script ตอบกลับไม่ถูกต้อง' }; }
+      } catch (e) {
+        if (e.name !== 'AbortError') throw e;
+        result = { pending: true };
+      } finally { clearTimeout(timer); }
+      if (result.pending) {
+        await logEvent(me.profile, 'report_sync', 'สั่งดึง · กำลังดึงอยู่เบื้องหลัง');
+        return res.status(202).json(result);
+      }
       await logEvent(me.profile, 'report_sync', result.error ? `ไม่สำเร็จ · ${result.error}` : `พบ ${result.found} อีเมล · บันทึกใหม่ ${result.saved}`);
       return res.status(result.error ? 502 : 200).json(result);
     }
