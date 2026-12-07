@@ -5,7 +5,7 @@
 // POST + x-push-secret  { action: 'has',  ids }                          -> { have: [ids ที่ครบแล้ว] }
 // POST + x-push-secret  { action: 'file', message_id, no, name, data, ... } -> บันทึกไฟล์ 1 ไฟล์
 // POST + x-push-secret  { action: 'done', message_id, count, ... }          -> ทำเครื่องหมายว่าครบ
-// GET  ?from&to&sender (สิทธิ์ reports) -> รายการรายงาน เฉพาะหัวข้อที่เปิดแสดง พร้อมลิงก์ PDF
+// GET  ?date&sender (สิทธิ์ reports) -> { date, rows } รายงานของวันนั้น (ไม่ระบุ = วันล่าสุด) เฉพาะหัวข้อที่เปิดแสดง
 // POST {}            (สิทธิ์ reports) -> สั่ง Apps Script ดึงอีเมลตอนนี้
 // GET  ?settings=1   (มาสเตอร์)       -> หัวข้อของแต่ละอีเมลผู้ส่ง + ที่ซ่อนไว้
 // POST { action: 'settings', sender, hidden } (มาสเตอร์) -> บันทึกหัวข้อที่ซ่อน
@@ -124,9 +124,14 @@ export default async function handler(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'GET or POST only' });
 
     const q = req.query || {};
-    let query = sb.from('daily_reports').select('*');
-    if (isDate(q.from)) query = query.gte('report_date', q.from);
-    if (isDate(q.to)) query = query.lte('report_date', q.to);
+    // ?date=YYYY-MM-DD -> เฉพาะวันนั้น · ไม่ระบุ -> วันล่าสุดที่ระบบดึงไว้
+    let day = isDate(q.date) ? q.date : null;
+    if (!day) {
+      const { data: last } = await sb.from('daily_reports').select('report_date').order('report_date', { ascending: false }).limit(1);
+      day = last?.[0]?.report_date || null;
+    }
+    if (!day) return res.status(200).json({ date: null, rows: [] });
+    const query = sb.from('daily_reports').select('*').eq('report_date', day);
     const [{ data: rows, error }, { data: set }] = await Promise.all([
       query.order('report_date', { ascending: false }).order('created_at', { ascending: false }).limit(200),
       sb.from('report_settings').select('*')
@@ -145,7 +150,7 @@ export default async function handler(req, res) {
       }));
       out.push({ ...r, sender_key: k, total_files: (r.files || []).length, files });
     }
-    return res.status(200).json(out);
+    return res.status(200).json({ date: day, rows: out });
   } catch (e) {
     return res.status(500).json({ error: String(e.message || e) });
   }

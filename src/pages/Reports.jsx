@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { authFetch, dateLabel } from '../lib/supabase.js';
-import { Banner, DateRange, Select } from '../ui.jsx';
+import { Banner, Select } from '../ui.jsx';
 
-const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const shortName = (s) => String(s || '').replace(/<.*>/, '').replace(/"/g, '').trim() || s;
 
 async function getJson(url, opts) {
@@ -14,8 +13,8 @@ async function getJson(url, opts) {
 
 // หน้า "รายงานประจำวัน" — ต้องมีสิทธิ์ reports · แต่ละอีเมลแยกการ์ด · หัวข้อที่แสดงตั้งในเมนู ตั้งค่า > หัวข้อรายงาน
 export default function Reports({ me, can, version }) {
-  const today = new Date();
-  const [range, setRange] = useState({ from: iso(new Date(today.getTime() - 6 * 864e5)), to: iso(today) });
+  const [date, setDate] = useState(''); // ว่าง = แสดงวันล่าสุดที่ระบบดึงไว้
+  const [shownDate, setShownDate] = useState(null);
   const [sender, setSender] = useState('');
   const [text, setText] = useState('');
   const [rows, setRows] = useState(null);
@@ -23,11 +22,8 @@ export default function Reports({ me, can, version }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = () => {
-    if (!range.from || !range.to || range.from > range.to) return Promise.resolve();
-    return getJson(`/api/gmail?from=${range.from}&to=${range.to}`).then(setRows);
-  };
-  useEffect(() => { setErr(''); load().catch((e) => setErr(e.message)); }, [range.from, range.to, version]);
+  const load = () => getJson(`/api/gmail${date ? `?date=${date}` : ''}`).then((j) => { setRows(j.rows); setShownDate(j.date); });
+  useEffect(() => { setErr(''); setRows(null); load().catch((e) => setErr(e.message)); }, [date, version]);
 
   const sync = async () => {
     setBusy(true); setErr(''); setNote('');
@@ -58,10 +54,15 @@ export default function Reports({ me, can, version }) {
   return (
     <>
       <Banner kicker="ข้อมูลจากอีเมล" title="รายงานประจำวัน"
-        stats={[['อีเมล', rows ? list.length : '…'], ['ไฟล์ PDF', rows ? fileCount : '…']]} />
+        stats={[['วันที่', rows ? (shownDate ? dateLabel(shownDate) : '—') : '…'], ['อีเมล', rows ? list.length : '…'], ['ไฟล์ PDF', rows ? fileCount : '…']]} />
 
       <section className="card filters">
-        <DateRange value={range} onChange={setRange} />
+        <label className="field">วันที่
+          <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="date" className="sel" value={date} onChange={(e) => setDate(e.target.value)} />
+            {date && <button type="button" className="btn ghost" onClick={() => setDate('')}>ล่าสุด</button>}
+          </span>
+        </label>
         <Select label="ผู้ส่ง" value={sender} onChange={setSender} options={[['', 'ทั้งหมด'], ...senders]} />
         <label className="field">ค้นหาหัวข้อ
           <input className="sel" type="search" placeholder="เช่น โกดัง, วัตถุดิบ" value={text} onChange={(e) => setText(e.target.value)} />
@@ -75,7 +76,8 @@ export default function Reports({ me, can, version }) {
       </section>
       {note && <div className="msg">{note}</div>}
       {err && <div className="msg err">{err}</div>}
-      {rows && list.length === 0 && <div className="card" style={{ padding: 32, textAlign: 'center', color: '#7A82A8' }}>ไม่มีรายงานในช่วงนี้</div>}
+      {rows && !date && shownDate && <div className="msg">ยังไม่ได้เลือกวัน · แสดงรายงานล่าสุดที่ระบบดึงไว้ ({dateLabel(shownDate)})</div>}
+      {rows && list.length === 0 && <div className="card" style={{ padding: 32, textAlign: 'center', color: '#7A82A8' }}>{date ? 'ไม่มีรายงานของวันที่เลือก' : 'ยังไม่มีรายงาน'}</div>}
 
       {list.map((r) => (
         <article key={r.message_id} className="card" style={{ padding: '16px 20px', margin: '14px 0' }}>
