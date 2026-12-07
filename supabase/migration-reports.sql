@@ -17,3 +17,4 @@ grant all on daily_reports to service_role;
 -- ที่เก็บไฟล์ PDF แบบส่วนตัว
 insert into storage.buckets (id, name, public) values ('daily-reports', 'daily-reports', false)
 on conflict (id) do nothing;
+alter table daily_reports add column if not exists complete boolean not null default false;

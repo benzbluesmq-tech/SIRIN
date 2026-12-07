@@ -1,107 +1,78 @@
-// รายงานประจำวันจาก Gmail: ดึงไฟล์ PDF ที่แนบมากับอีเมลของผู้ส่งที่กำหนด
-// เก็บไฟล์ไว้ใน Supabase Storage (ไม่นำเข้าตารางข้อมูลอื่น)
-// GET  + Authorization: Bearer CRON_SECRET  -> ดึงอีเมล 3 วันล่าสุด (Vercel Cron ทุกวัน 20:00 น.)
-// GET  (มาสเตอร์ล็อกอิน)                    -> รายการรายงานพร้อมลิงก์ PDF
-// POST (มาสเตอร์ล็อกอิน)                    -> ดึงอีเมลย้อนหลัง 7 วันตอนนี้
-import { admin, requireUser, logEvent } from './_lib/auth.js';
+// รายงานประจำวันจากอีเมล
+// Google Apps Script ในบัญชี Gmail ส่งไฟล์ PDF มาที่นี่ (ทุกวัน 20:00 น. หรือกด "ดึงตอนนี้")
+// เก็บไฟล์ใน Supabase Storage เท่านั้น ไม่นำเข้าตารางข้อมูลอื่น
+//
+// POST + x-push-secret  { action: 'has',  ids }                          -> { have: [ids ที่ครบแล้ว] }
+// POST + x-push-secret  { action: 'file', message_id, no, name, data, ... } -> บันทึกไฟล์ 1 ไฟล์
+// POST + x-push-secret  { action: 'done', message_id, count, ... }          -> ทำเครื่องหมายว่าครบ
+// GET  (มาสเตอร์)  -> รายการรายงานพร้อมลิงก์ PDF
+// POST (มาสเตอร์)  -> สั่ง Apps Script ดึงอีเมลตอนนี้
+import { admin, requireUser, logEvent, body as readBody } from './_lib/auth.js';
 
 const BUCKET = 'daily-reports';
-const GAPI = 'https://gmail.googleapis.com/gmail/v1/users/me';
-const SENDERS = (process.env.GMAIL_SENDERS || 'Sirachaino01@gmail.com,concrete2src@gmail.com')
-  .split(',').map((s) => s.trim()).filter(Boolean);
 
-const bkkDate = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
-
-async function accessToken() {
-  const { GMAIL_CLIENT_ID: id, GMAIL_CLIENT_SECRET: secret, GMAIL_REFRESH_TOKEN: refresh } = process.env;
-  if (!id || !secret || !refresh) {
-    throw new Error('ยังไม่ได้ตั้งค่า GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET / GMAIL_REFRESH_TOKEN ใน Vercel');
-  }
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: id, client_secret: secret, refresh_token: refresh, grant_type: 'refresh_token' })
-  });
-  const j = await r.json();
-  if (!r.ok || !j.access_token) throw new Error('ต่อ Gmail ไม่ได้ ตรวจ GMAIL_REFRESH_TOKEN');
-  return j.access_token;
+async function upsertMeta(sb, b, patch) {
+  const { data: row } = await sb.from('daily_reports').select('*').eq('message_id', b.message_id).maybeSingle();
+  const base = row || {
+    message_id: b.message_id,
+    report_date: b.report_date,
+    sender: String(b.sender || '').slice(0, 300),
+    subject: String(b.subject || '').slice(0, 300),
+    files: []
+  };
+  const next = { ...base, ...patch(base) };
+  const { error } = await sb.from('daily_reports').upsert(next);
+  if (error) throw error;
 }
 
-async function gget(token, path) {
-  const r = await fetch(GAPI + path, { headers: { authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new Error(`Gmail ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  return r.json();
-}
-
-// หาไฟล์ PDF ทั้งหมดในอีเมล (ชิ้นส่วนซ้อนกันได้)
-function pdfParts(part, out = []) {
-  if (part.filename && part.body?.attachmentId && /\.pdf$/i.test(part.filename)) {
-    out.push({ name: part.filename, attachmentId: part.body.attachmentId });
-  }
-  (part.parts || []).forEach((p) => pdfParts(p, out));
-  return out;
-}
-
-const fileNo = (name) => parseInt(name, 10) || 99; // "1.รายงานโกดัง ..." -> 1
-
-export async function syncRecent(days = 3) {
+async function fromScript(req, res, b) {
   const sb = admin();
-  const token = await accessToken();
-  const q = `(${SENDERS.map((s) => `from:${s}`).join(' OR ')}) has:attachment newer_than:${days}d`;
-  const list = await gget(token, `/messages?q=${encodeURIComponent(q)}&maxResults=50`);
-  const ids = (list.messages || []).map((m) => m.id);
-  const result = { found: ids.length, saved: 0, skipped: 0, errors: [] };
-
-  for (const id of ids) {
-    const { data: exists } = await sb.from('daily_reports').select('message_id').eq('message_id', id).maybeSingle();
-    if (exists) { result.skipped++; continue; }
-    try {
-      const msg = await gget(token, `/messages/${id}?format=full`);
-      const headers = Object.fromEntries((msg.payload.headers || []).map((h) => [h.name.toLowerCase(), h.value]));
-      const pdfs = pdfParts(msg.payload).sort((a, b) => fileNo(a.name) - fileNo(b.name));
-      if (!pdfs.length) { result.skipped++; continue; }
-
-      const files = [];
-      for (let i = 0; i < pdfs.length; i++) {
-        const f = pdfs[i];
-        const a = await gget(token, `/messages/${id}/attachments/${f.attachmentId}`);
-        const buf = Buffer.from(a.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
-        const path = `${id}/${i + 1}.pdf`; // ชื่อในระบบใช้ตัวเลข ชื่อจริงเก็บในคอลัมน์ name
-        const up = await sb.storage.from(BUCKET).upload(path, buf, { contentType: 'application/pdf', upsert: true });
-        if (up.error) throw up.error;
-        files.push({ no: fileNo(f.name), name: f.name, path });
-      }
-
-      const { error } = await sb.from('daily_reports').insert({
-        message_id: id,
-        report_date: bkkDate(Number(msg.internalDate)),
-        sender: headers.from || '',
-        subject: headers.subject || '',
-        files
-      });
-      if (error) throw error;
-      result.saved++;
-    } catch (e) {
-      result.errors.push(`${id}: ${String(e.message || e)}`);
-    }
+  if (b.action === 'has') {
+    const ids = (b.ids || []).map(String).slice(0, 200);
+    if (!ids.length) return res.json({ have: [] });
+    const { data } = await sb.from('daily_reports').select('message_id').in('message_id', ids).eq('complete', true);
+    return res.json({ have: (data || []).map((r) => r.message_id) });
   }
-  return result;
+  if (!/^[0-9a-f]{8,32}$/i.test(String(b.message_id || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.report_date || ''))) {
+    return res.status(400).json({ error: 'bad message' });
+  }
+  if (b.action === 'file') {
+    const no = Number(b.no) || 99;
+    const buf = Buffer.from(String(b.data || ''), 'base64');
+    if (buf.subarray(0, 4).toString() !== '%PDF') return res.status(400).json({ error: 'not a pdf' });
+    const path = `${b.message_id}/${no}.pdf`;
+    const up = await sb.storage.from(BUCKET).upload(path, buf, { contentType: 'application/pdf', upsert: true });
+    if (up.error) throw up.error;
+    const file = { no, name: String(b.name || `${no}.pdf`).slice(0, 200), path };
+    await upsertMeta(sb, b, (r) => ({ files: [...(r.files || []).filter((f) => f.no !== no), file].sort((x, y) => x.no - y.no) }));
+    return res.json({ ok: true });
+  }
+  if (b.action === 'done') {
+    await upsertMeta(sb, b, (r) => ({ complete: (r.files || []).length >= Number(b.count || 0) }));
+    return res.json({ ok: true });
+  }
+  return res.status(400).json({ error: 'unknown action' });
 }
 
 export default async function handler(req, res) {
   try {
-    const secret = process.env.CRON_SECRET;
-    if (req.method === 'GET' && secret && req.headers.authorization === `Bearer ${secret}`) {
-      return res.status(200).json(await syncRecent(3));
+    const pushSecret = process.env.GMAIL_PUSH_SECRET;
+    if (req.method === 'POST' && pushSecret && req.headers['x-push-secret'] === pushSecret) {
+      return await fromScript(req, res, readBody(req));
     }
 
     const me = await requireUser(req, res, 'master');
     if (!me) return;
 
     if (req.method === 'POST') {
-      const result = await syncRecent(7);
-      await logEvent(me.profile, 'report_sync', `พบ ${result.found} อีเมล · บันทึกใหม่ ${result.saved}${result.errors.length ? ' · ผิดพลาด ' + result.errors.length : ''}`);
-      return res.status(result.errors.length && !result.saved ? 422 : 200).json(result);
+      const url = process.env.GMAIL_SCRIPT_URL;
+      if (!url || !pushSecret) return res.status(500).json({ error: 'ยังไม่ได้ตั้งค่า GMAIL_SCRIPT_URL / GMAIL_PUSH_SECRET ใน Vercel' });
+      const r = await fetch(`${url}?key=${encodeURIComponent(pushSecret)}`, { redirect: 'follow' });
+      const text = await r.text();
+      let result;
+      try { result = JSON.parse(text); } catch { result = { error: 'Apps Script ตอบกลับไม่ถูกต้อง' }; }
+      await logEvent(me.profile, 'report_sync', result.error ? `ไม่สำเร็จ · ${result.error}` : `พบ ${result.found} อีเมล · บันทึกใหม่ ${result.saved}`);
+      return res.status(result.error ? 502 : 200).json(result);
     }
 
     if (req.method !== 'GET') return res.status(405).json({ error: 'GET or POST only' });
