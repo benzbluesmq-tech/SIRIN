@@ -39,7 +39,8 @@ export default function Reports({ me, version }) {
 
   return (
     <>
-      <Banner kicker="รายงาน" title="รายงานประจำวัน" />
+      <Banner kicker="ข้อมูลจากอีเมล" title="รายงานประจำวัน"
+        stats={[['อีเมล', rows ? rows.length : '…'], ['ไฟล์ PDF', rows ? rows.reduce((n, r) => n + r.files.length, 0) : '…']]} />
       <section style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0' }}>
         <strong>ข้อมูลจากอีเมล</strong>
         <span>ดึงอัตโนมัติทุกวัน 20:00 น.</span>
