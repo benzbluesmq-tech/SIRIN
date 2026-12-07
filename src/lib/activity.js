@@ -23,6 +23,8 @@ export const ACTIONS = {
   load_transfer_undo: { icon: '↩️', label: 'ยกเลิกโยกค่าโหลด', group: 'data', warn: true },
   target: { icon: '🎯', label: 'ตั้งเป้าประจำปี', group: 'data' },
   sync: { icon: '🔄', label: 'ดึงข้อมูล', group: 'files' },
+  report_sync: { icon: '📧', label: 'ดึงรายงานจากอีเมล', group: 'files' },
+  report_settings: { icon: '🗂️', label: 'ตั้งหัวข้อรายงาน', group: 'files' },
   source_add: { icon: '📎', label: 'เพิ่มไฟล์ข้อมูล', group: 'files' },
   source_delete: { icon: '🗑️', label: 'ลบไฟล์ข้อมูล', group: 'files', warn: true },
   export: { icon: '📤', label: 'ส่งออกไฟล์ค่าจ้าง', group: 'files' }

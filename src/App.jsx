@@ -11,7 +11,7 @@ import { STATE, OVERALL } from './pages/Status.jsx';
 import Login from './pages/Login.jsx';
 import Users, { Account } from './pages/Users.jsx';
 import Activity from './pages/Activity.jsx';
-import Reports from './pages/Reports.jsx';
+import Reports, { ReportTopics } from './pages/Reports.jsx';
 import { logActivity } from './lib/activity.js';
 import { auth, can } from './lib/auth.js';
 import { Logo, AddIcon, shrinkImage } from './ui.jsx';
@@ -23,8 +23,9 @@ const PAGES = [
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#4F5FD8', icon: '💵', C: Pay },
   { id: 'emp', label: 'พนักงาน', color: '#3A46B5', icon: '👥', C: Employees },
-  { id: 'reports', label: 'รายงานประจำวัน', color: '#3A8FD8', icon: '📄', C: Reports, master: true },
+  { id: 'reports', label: 'รายงานประจำวัน', color: '#3A8FD8', icon: '📄', C: Reports },
   { id: 'db', label: 'Data', color: '#3A8FD8', icon: '🗄️', C: Database, group: 'settings' },
+  { id: 'report_topics', label: 'หัวข้อรายงาน', color: '#3A8FD8', icon: '🗂️', C: ReportTopics, master: true, group: 'settings' },
   { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#3A46B5', icon: '🔐', C: Users, master: true, group: 'settings' },
   { id: 'activity', label: 'Log', color: '#5B6BE8', icon: '📜', C: Activity, master: true, group: 'settings' },
   { id: 'account', label: 'บัญชีของฉัน', color: '#3A46B5', icon: '👤', C: Account, hidden: true, master: true }

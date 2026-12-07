@@ -5,9 +5,14 @@
 // POST + x-push-secret  { action: 'has',  ids }                          -> { have: [ids ที่ครบแล้ว] }
 // POST + x-push-secret  { action: 'file', message_id, no, name, data, ... } -> บันทึกไฟล์ 1 ไฟล์
 // POST + x-push-secret  { action: 'done', message_id, count, ... }          -> ทำเครื่องหมายว่าครบ
-// GET  (มาสเตอร์)  -> รายการรายงานพร้อมลิงก์ PDF
-// POST (มาสเตอร์)  -> สั่ง Apps Script ดึงอีเมลตอนนี้
+// GET  ?from&to&sender (สิทธิ์ reports) -> รายการรายงาน เฉพาะหัวข้อที่เปิดแสดง พร้อมลิงก์ PDF
+// POST {}            (สิทธิ์ reports) -> สั่ง Apps Script ดึงอีเมลตอนนี้
+// GET  ?settings=1   (มาสเตอร์)       -> หัวข้อของแต่ละอีเมลผู้ส่ง + ที่ซ่อนไว้
+// POST { action: 'settings', sender, hidden } (มาสเตอร์) -> บันทึกหัวข้อที่ซ่อน
 import { admin, requireUser, logEvent, body as readBody } from './_lib/auth.js';
+
+export const senderKey = (s) => (String(s || '').match(/<([^>]+)>/)?.[1] || String(s || '')).trim().toLowerCase();
+const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 
 const BUCKET = 'daily-reports';
 
@@ -61,8 +66,37 @@ export default async function handler(req, res) {
       return await fromScript(req, res, readBody(req));
     }
 
-    const me = await requireUser(req, res, 'master');
+    const b = req.method === 'POST' ? readBody(req) : {};
+    const masterOnly = req.query?.settings || b.action === 'settings';
+    const me = await requireUser(req, res, masterOnly ? 'master' : 'reports');
     if (!me) return;
+    const sb = admin();
+
+    if (req.query?.settings) {
+      const [{ data: rows }, { data: set }] = await Promise.all([
+        sb.from('daily_reports').select('sender, files, report_date').order('report_date', { ascending: false }).limit(200),
+        sb.from('report_settings').select('*')
+      ]);
+      const senders = {};
+      for (const r of rows || []) {
+        const k = senderKey(r.sender);
+        const s = senders[k] || (senders[k] = { sender: k, name: String(r.sender).replace(/<.*>/, '').trim(), topics: {} });
+        for (const f of r.files || []) if (!s.topics[f.no]) s.topics[f.no] = String(f.name).replace(/\.pdf$/i, '').replace(/^\d+\.\s*/, '').replace(/\s*\d+\.\d+\.\d+\s*$/, '').trim();
+      }
+      const hidden = Object.fromEntries((set || []).map((x) => [x.sender, x.hidden || []]));
+      return res.json(Object.values(senders).map((s) => ({
+        ...s, topics: Object.entries(s.topics).map(([no, label]) => ({ no: Number(no), label })).sort((x, y) => x.no - y.no), hidden: hidden[s.sender] || []
+      })));
+    }
+
+    if (b.action === 'settings') {
+      const sender = senderKey(b.sender);
+      const hidden = [...new Set((b.hidden || []).map(Number).filter((n) => n > 0 && n < 100))].sort((x, y) => x - y);
+      const { error } = await sb.from('report_settings').upsert({ sender, hidden, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      await logEvent(me.profile, 'report_settings', `${sender} · ซ่อนหัวข้อ ${hidden.join(', ') || '—'}`);
+      return res.json({ ok: true });
+    }
 
     if (req.method === 'POST') {
       const url = process.env.GMAIL_SCRIPT_URL;
@@ -89,17 +123,27 @@ export default async function handler(req, res) {
 
     if (req.method !== 'GET') return res.status(405).json({ error: 'GET or POST only' });
 
-    const sb = admin();
-    const { data: rows, error } = await sb.from('daily_reports').select('*')
-      .order('report_date', { ascending: false }).order('created_at', { ascending: false }).limit(60);
+    const q = req.query || {};
+    let query = sb.from('daily_reports').select('*');
+    if (isDate(q.from)) query = query.gte('report_date', q.from);
+    if (isDate(q.to)) query = query.lte('report_date', q.to);
+    const [{ data: rows, error }, { data: set }] = await Promise.all([
+      query.order('report_date', { ascending: false }).order('created_at', { ascending: false }).limit(200),
+      sb.from('report_settings').select('*')
+    ]);
     if (error) throw error;
+    const hidden = Object.fromEntries((set || []).map((x) => [x.sender, new Set(x.hidden || [])]));
+    const want = q.sender ? senderKey(q.sender) : '';
     const out = [];
     for (const r of rows || []) {
-      const files = await Promise.all((r.files || []).map(async (f) => {
+      const k = senderKey(r.sender);
+      if (want && k !== want) continue;
+      const shown = (r.files || []).filter((f) => !hidden[k]?.has(f.no));
+      const files = await Promise.all(shown.map(async (f) => {
         const { data } = await sb.storage.from(BUCKET).createSignedUrl(f.path, 3600);
         return { ...f, url: data?.signedUrl || null };
       }));
-      out.push({ ...r, files });
+      out.push({ ...r, sender_key: k, total_files: (r.files || []).length, files });
     }
     return res.status(200).json(out);
   } catch (e) {

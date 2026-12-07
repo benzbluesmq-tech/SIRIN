@@ -1,34 +1,38 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { authFetch, dateLabel } from '../lib/supabase.js';
-import { Banner } from '../ui.jsx';
+import { Banner, DateRange, Select } from '../ui.jsx';
 
-// หน้า "รายงานประจำวัน" — มาสเตอร์เท่านั้น · แต่ละอีเมลแยกเป็นการ์ดของตัวเอง · ติ๊กเลือกหัวข้อที่จะแสดงได้
-export default function Reports({ me, version }) {
+const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const shortName = (s) => String(s || '').replace(/<.*>/, '').trim() || s;
+
+async function getJson(url, opts) {
+  const r = await authFetch(url, opts);
+  const j = await r.json().catch(() => ({ error: 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง ลองใหม่อีกครั้ง' }));
+  if (!r.ok) throw new Error(j.error || 'ทำรายการไม่สำเร็จ');
+  return j;
+}
+
+// หน้า "รายงานประจำวัน" — ต้องมีสิทธิ์ reports · แต่ละอีเมลแยกการ์ด · หัวข้อที่แสดงตั้งในเมนู ตั้งค่า > หัวข้อรายงาน
+export default function Reports({ me, can, version }) {
+  const today = new Date();
+  const [range, setRange] = useState({ from: iso(new Date(today.getTime() - 6 * 864e5)), to: iso(today) });
+  const [sender, setSender] = useState('');
+  const [text, setText] = useState('');
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const [off, setOff] = useState({}); // { [messageId]: { [fileNo]: true } } = ไม่ได้ติ๊ก
+  const [busy, setBusy] = useState(false);
 
-  const load = async () => {
-    const r = await authFetch('/api/gmail');
-    const j = await r.json().catch(() => ({ error: 'โหลดไม่สำเร็จ' }));
-    if (!r.ok) throw new Error(j.error || 'โหลดไม่สำเร็จ');
-    setRows(j);
+  const load = () => {
+    if (!range.from || !range.to || range.from > range.to) return Promise.resolve();
+    return getJson(`/api/gmail?from=${range.from}&to=${range.to}`).then(setRows);
   };
-
-  useEffect(() => {
-    if (me.role !== 'master') return;
-    setErr('');
-    load().catch((e) => setErr(e.message));
-  }, [version]);
+  useEffect(() => { setErr(''); load().catch((e) => setErr(e.message)); }, [range.from, range.to, version]);
 
   const sync = async () => {
     setBusy(true); setErr(''); setNote('');
     try {
-      const r = await authFetch('/api/gmail', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-      const j = await r.json().catch(() => ({ error: 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง ลองใหม่อีกครั้ง' }));
-      if (!r.ok) throw new Error(j.error || 'ดึงไม่สำเร็จ');
+      const j = await getJson('/api/gmail', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
       setNote(j.pending ? 'กำลังดึงอยู่เบื้องหลัง ไฟล์จะทยอยขึ้นภายในไม่กี่นาที (กดรีเฟรชรายการได้)'
         : `ดึงเสร็จ · พบ ${j.found} อีเมล · ใหม่ ${j.saved} ฉบับ`);
       await load();
@@ -36,60 +40,109 @@ export default function Reports({ me, version }) {
     finally { setBusy(false); }
   };
 
-  const toggle = (mid, no) => setOff((o) => ({ ...o, [mid]: { ...(o[mid] || {}), [no]: !o[mid]?.[no] } }));
+  const senders = useMemo(() => {
+    const m = new Map();
+    (rows || []).forEach((r) => { if (!m.has(r.sender_key)) m.set(r.sender_key, shortName(r.sender)); });
+    return [...m];
+  }, [rows]);
 
-  if (me.role !== 'master') return <div className="msg err">หน้านี้สำหรับมาสเตอร์เท่านั้น</div>;
+  const word = text.trim().toLowerCase();
+  const list = (rows || [])
+    .filter((r) => !sender || r.sender_key === sender)
+    .map((r) => ({ ...r, files: word ? r.files.filter((f) => f.name.toLowerCase().includes(word)) : r.files }))
+    .filter((r) => !word || r.files.length || String(r.subject).toLowerCase().includes(word));
+  const fileCount = list.reduce((n, r) => n + r.files.length, 0);
+
+  if (!can('reports')) return <div className="msg err">ไม่มีสิทธิ์เข้าหน้านี้</div>;
 
   return (
     <>
       <Banner kicker="ข้อมูลจากอีเมล" title="รายงานประจำวัน"
-        stats={[['อีเมล', rows ? rows.length : '…'], ['ไฟล์ PDF', rows ? rows.reduce((n, r) => n + r.files.length, 0) : '…']]} />
-      <section style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0' }}>
-        <strong>ข้อมูลจากอีเมล</strong>
-        <span>ดึงอัตโนมัติทุกวัน 20:00 น.</span>
+        stats={[['อีเมล', rows ? list.length : '…'], ['ไฟล์ PDF', rows ? fileCount : '…']]} />
+
+      <section className="card filters">
+        <DateRange value={range} onChange={setRange} />
+        <Select label="ผู้ส่ง" value={sender} onChange={setSender} options={[['', 'ทั้งหมด'], ...senders]} />
+        <label className="field">ค้นหาหัวข้อ
+          <input className="sel" type="search" placeholder="เช่น โกดัง, วัตถุดิบ" value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+      </section>
+
+      <section style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0' }}>
+        <span style={{ color: '#5A6188' }}>ดึงอัตโนมัติทุกวัน 20:00 น.</span>
         <button type="button" className="btn" disabled={busy} onClick={sync}>{busy ? 'กำลังดึง…' : 'ดึงตอนนี้'}</button>
         <button type="button" className="btn ghost" disabled={busy} onClick={() => load().catch((e) => setErr(e.message))}>รีเฟรชรายการ</button>
       </section>
       {note && <div className="msg">{note}</div>}
       {err && <div className="msg err">{err}</div>}
-      {rows && rows.length === 0 && <div className="msg">ยังไม่มีรายงาน</div>}
+      {rows && list.length === 0 && <div className="card" style={{ padding: 32, textAlign: 'center', color: '#7A82A8' }}>ไม่มีรายงานในช่วงนี้</div>}
 
-      {(rows || []).map((r) => {
-        const hiddenMap = off[r.message_id] || {};
-        const shown = r.files.filter((f) => !hiddenMap[f.no]);
-        return (
-          <article key={r.message_id} style={{ border: '1px solid #e3e7f5', borderRadius: 14, padding: 16, margin: '14px 0', background: '#fff' }}>
-            <header style={{ marginBottom: 10 }}>
+      {list.map((r) => (
+        <article key={r.message_id} className="card" style={{ padding: '16px 20px', margin: '14px 0' }}>
+          <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div>
               <div><strong>{r.subject || 'รายงาน'}</strong> · {dateLabel(r.report_date)}</div>
-              <div style={{ fontSize: 13, opacity: 0.7 }}>จาก: {r.sender}</div>
-            </header>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginBottom: 12 }}>
-              {r.files.map((f) => (
-                <label key={f.no} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={!hiddenMap[f.no]} onChange={() => toggle(r.message_id, f.no)} />
-                  {f.name.replace(/\.pdf$/i, '')}
-                </label>
-              ))}
+              <div style={{ fontSize: 13, color: '#7A82A8' }}>จาก: {r.sender}</div>
             </div>
+            <span style={{ fontSize: 13, color: '#7A82A8' }}>แสดง {r.files.length} จาก {r.total_files} หัวข้อ</span>
+          </header>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+            {r.files.map((f) => (
+              <li key={f.no} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '9px 0', borderTop: '1px solid #EEF0F8' }}>
+                <span>{f.name.replace(/\.pdf$/i, '')}</span>
+                {f.url
+                  ? <a href={f.url} target="_blank" rel="noreferrer">เปิด / พิมพ์ PDF</a>
+                  : <span style={{ color: '#7A82A8' }}>ไฟล์ไม่พร้อม</span>}
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </>
+  );
+}
 
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-              {shown.map((f) => (
-                <li key={f.no} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderTop: '1px solid #f0f2f9' }}>
-                  <span>{f.name}</span>
-                  {f.url
-                    ? <span style={{ display: 'flex', gap: 8 }}>
-                        <a href={f.url} target="_blank" rel="noreferrer">เปิด PDF</a>
-                        <a href={f.url} target="_blank" rel="noreferrer">พิมพ์</a>
-                      </span>
-                    : <span style={{ opacity: 0.6 }}>ไฟล์ไม่พร้อม</span>}
-                </li>
-              ))}
-            </ul>
-            <div style={{ fontSize: 13, opacity: 0.7, marginTop: 8 }}>แสดง {shown.length} จาก {r.files.length} หัวข้อ</div>
-          </article>
-        );
-      })}
+// ตั้งค่า > หัวข้อรายงาน — มาสเตอร์เลือกหัวข้อที่จะแสดงของแต่ละอีเมลผู้ส่ง (มีผลกับทุกคน)
+export function ReportTopics({ me }) {
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState('');
+  const [saved, setSaved] = useState('');
+
+  useEffect(() => { if (me.role === 'master') getJson('/api/gmail?settings=1').then(setList).catch((e) => setErr(e.message)); }, []);
+
+  const toggle = async (s, no) => {
+    const hidden = s.hidden.includes(no) ? s.hidden.filter((n) => n !== no) : [...s.hidden, no];
+    setList((l) => l.map((x) => (x.sender === s.sender ? { ...x, hidden } : x)));
+    setErr(''); setSaved('');
+    try {
+      await getJson('/api/gmail', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'settings', sender: s.sender, hidden }) });
+      setSaved('บันทึกแล้ว');
+    } catch (e) { setErr(e.message); setList((l) => l.map((x) => (x.sender === s.sender ? s : x))); }
+  };
+
+  if (me.role !== 'master') return <div className="msg err">หน้านี้สำหรับมาสเตอร์เท่านั้น</div>;
+
+  return (
+    <>
+      <Banner kicker="ติ๊กหัวข้อที่ต้องการให้แสดงในหน้ารายงานประจำวัน" title="หัวข้อรายงาน"
+        stats={[['อีเมลผู้ส่ง', list ? list.length : '…']]} />
+      {err && <div className="msg err">{err}</div>}
+      {saved && <div className="msg">{saved}</div>}
+      {list && list.length === 0 && <div className="card" style={{ padding: 32, textAlign: 'center', color: '#7A82A8' }}>ยังไม่มีรายงานจากอีเมล</div>}
+      {(list || []).map((s) => (
+        <section key={s.sender} className="card" style={{ padding: '16px 20px', margin: '14px 0' }}>
+          <div style={{ marginBottom: 10 }}><strong>{s.name || s.sender}</strong> <span style={{ fontSize: 13, color: '#7A82A8' }}>{s.sender}</span></div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 20px' }}>
+            {s.topics.map((t) => (
+              <label key={t.no} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                <input type="checkbox" checked={!s.hidden.includes(t.no)} onChange={() => toggle(s, t.no)} />
+                {t.no}. {t.label}
+              </label>
+            ))}
+          </div>
+          <div style={{ fontSize: 13, color: '#7A82A8', marginTop: 10 }}>แสดง {s.topics.length - s.hidden.filter((n) => s.topics.some((t) => t.no === n)).length} จาก {s.topics.length} หัวข้อ</div>
+        </section>
+      ))}
     </>
   );
 }

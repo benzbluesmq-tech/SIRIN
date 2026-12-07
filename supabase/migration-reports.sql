@@ -18,3 +18,13 @@ grant all on daily_reports to service_role;
 insert into storage.buckets (id, name, public) values ('daily-reports', 'daily-reports', false)
 on conflict (id) do nothing;
 alter table daily_reports add column if not exists complete boolean not null default false;
+
+-- หัวข้อ (เลขไฟล์) ที่ซ่อน แยกตามอีเมลผู้ส่ง · ตั้งค่าโดยมาสเตอร์
+create table if not exists report_settings (
+  sender text primary key,
+  hidden int[] not null default '{}',
+  updated_at timestamptz not null default now()
+);
+alter table report_settings enable row level security;
+revoke all on report_settings from anon, authenticated;
+grant all on report_settings to service_role;
