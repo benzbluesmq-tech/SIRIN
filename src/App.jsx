@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sb, configured, runSync, timeLabel, DEMO, fetchStatus, fetchEmployees } from './lib/supabase.js';
 import Drivers from './pages/Drivers.jsx';
 import Leave from './pages/Leave.jsx';
@@ -6,10 +6,6 @@ import Pay from './pages/Pay.jsx';
 import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
 import Sales from './pages/Sales.jsx';
-import Shop from './pages/Shop.jsx';
-import Concrete from './pages/Concrete.jsx';
-import EmpShop from './pages/EmpShop.jsx';
-import EmpConcrete from './pages/EmpConcrete.jsx';
 import Home from './pages/Home.jsx';
 import { STATE, OVERALL } from './pages/Status.jsx';
 import Login from './pages/Login.jsx';
@@ -25,21 +21,14 @@ const PAGES = [
   { id: 'sales', label: 'ยอดขาย', color: '#5B6BE8', icon: '💰', C: Sales },
   { id: 'drivers', label: 'คนขับ', color: '#3A8FD8', icon: '🚚', C: Drivers },
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
-  { id: 'shop', label: 'หน้าร้าน', color: '#5B6BE8', icon: '🏪', C: Shop, parent: 'leave', perm: 'leave' },
-  { id: 'concrete', label: 'คอนกรีต', color: '#3A8FD8', icon: '🧱', C: Concrete, parent: 'leave', perm: 'leave' },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#4F5FD8', icon: '💵', C: Pay },
   { id: 'emp', label: 'พนักงาน', color: '#3A46B5', icon: '👥', C: Employees },
-  { id: 'emp_shop', label: 'หน้าร้าน', color: '#3A46B5', icon: '🏪', C: EmpShop, parent: 'emp', perm: 'emp' },
-  { id: 'emp_concrete', label: 'คอนกรีต', color: '#3A46B5', icon: '🧱', C: EmpConcrete, parent: 'emp', perm: 'emp' },
   { id: 'reports', label: 'รายงานประจำวัน', color: '#3A8FD8', icon: '📄', C: Reports },
   { id: 'db', label: 'Data', color: '#3A8FD8', icon: '🗄️', C: Database, group: 'settings' },
   { id: 'report_topics', label: 'หัวข้อรายงาน', color: '#3A8FD8', icon: '🗂️', C: ReportTopics, master: true, group: 'settings' },
   { id: 'users', label: 'ผู้ใช้และสิทธิ์', color: '#3A46B5', icon: '🔐', C: Users, master: true, group: 'settings' },
   { id: 'activity', label: 'Log', color: '#5B6BE8', icon: '📜', C: Activity, master: true, group: 'settings' },
   { id: 'account', label: 'บัญชีของฉัน', color: '#3A46B5', icon: '👤', C: Account, hidden: true, master: true }
-];
-const GROUPS = [
-  { id: 'settings', label: 'ตั้งค่า', icon: '⚙️' }
 ];
 const ONE_MINUTE = 60 * 1000;
 const TWO_HOURS = 2 * 60 * 60 * 1000;
@@ -67,7 +56,7 @@ function Shell({ me, setMe }) {
   const avFile = useRef(null);
   const saveAvatar = (url) => { setAvatar(url); try { url ? localStorage.setItem(avKey, url) : localStorage.removeItem(avKey); } catch { /* ไม่เป็นไร */ } };
   const pickAvatar = async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) saveAvatar(await shrinkImage(f, 256, true).catch(() => avatar)); };
-  const [groupOpen, setGroupOpen] = useState({});
+  const [setOpen, setSetOpen] = useState(false);
   const go = (id) => { setPage(id); setNavOpen(false); };
   const [employees, setEmployees] = useState([]);
   const [sources, setSources] = useState([]);
@@ -139,15 +128,13 @@ function Shell({ me, setMe }) {
     if (!month && months[0]) setMonth(months[0]);
   }, [months, month]);
 
-  const allowed = (p) => (p.always ? true : p.master ? me?.role === 'master' : can(me, p.perm || p.id));
+  const allowed = (p) => (p.always ? true : p.master ? me?.role === 'master' : can(me, p.id));
   const visible = PAGES.filter((p) => !p.hidden && allowed(p));
   const cur = PAGES.find((p) => p.id === page && allowed(p)) || visible[0] || PAGES[0];
   const logout = async () => { await logActivity('logout'); await auth.signOut(); setMe(null); };
   const latest = sources[0];
-  // หน้าที่มีเมนูย่อยเป็นแค่ตัวเปิด/ปิดเมนู ไม่มีหน้าข้อมูลของตัวเอง
-  const pages = visible.filter((p) => !visible.some((k) => k.parent === p.id));
-  const idx = pages.findIndex((p) => p.id === cur.id);
-  const prev = pages[idx - 1], next = pages[idx + 1];
+  const idx = visible.findIndex((p) => p.id === cur.id);
+  const prev = visible[idx - 1], next = visible[idx + 1];
   const goPage = (p) => { setPage(p.id); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   if (!configured) {
@@ -183,38 +170,19 @@ function Shell({ me, setMe }) {
           </button>
           {avatar && <button type="button" className="link" style={{ fontSize: 12 }} onClick={() => saveAvatar('')}>ลบรูปโปรไฟล์</button>}
         </div>
-        {visible.filter((p) => !p.group && !p.parent).map((p) => {
-          const kids = visible.filter((k) => k.parent === p.id);
-          const open = kids.length > 0 && (!!groupOpen[p.id] || kids.some((k) => k.id === cur.id));
+        {visible.filter((p) => !p.group).map((p) => (
+          <button key={p.id} type="button" className={'nav-btn' + (cur.id === p.id ? ' on' : '')}
+            style={{ '--c': p.color }} onClick={() => go(p.id)}>
+            <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
+          </button>
+        ))}
+        {visible.some((p) => p.group === 'settings') && (() => {
+          const kids = visible.filter((p) => p.group === 'settings');
+          const open = setOpen || kids.some((k) => k.id === cur.id);
           return (
-            <Fragment key={p.id}>
-              <button type="button" className={'nav-btn' + (cur.id === p.id ? ' on' : '') + (open ? ' open' : '')}
-                style={{ '--c': p.color }} aria-expanded={kids.length ? open : undefined}
-                onClick={() => (kids.length ? setGroupOpen((o) => ({ ...o, [p.id]: !o[p.id] })) : go(p.id))}>
-                <span className="nav-ico" aria-hidden="true">{p.icon}</span><span className="nav-lbl">{p.label}</span>
-                {kids.length > 0 && <span className="chev" aria-hidden="true">▼</span>}
-              </button>
-              {open && (
-                <div className="nav-sub">
-                  {kids.map((k) => (
-                    <button key={k.id} type="button" className={'nav-btn child' + (cur.id === k.id ? ' on' : '')} onClick={() => go(k.id)}>
-                      <span className="nav-ico" aria-hidden="true">{k.icon}</span><span className="nav-lbl">{k.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </Fragment>
-          );
-        })}
-        {GROUPS.map((g) => {
-          const kids = visible.filter((p) => p.group === g.id);
-          if (kids.length === 0) return null;
-          const onKid = kids.some((k) => k.id === cur.id);
-          const open = !!groupOpen[g.id] || onKid;
-          return (
-            <Fragment key={g.id}>
-              <button type="button" className={'nav-btn' + (open ? ' open' : '') + (onKid ? ' on' : '')} aria-expanded={open} onClick={() => setGroupOpen((o) => ({ ...o, [g.id]: !o[g.id] }))}>
-                <span className="nav-ico" aria-hidden="true">{g.icon}</span><span className="nav-lbl">{g.label}</span><span className="chev" aria-hidden="true">▼</span>
+            <>
+              <button type="button" className={'nav-btn' + (open ? ' open' : '') + (kids.some((k) => k.id === cur.id) ? ' on' : '')} aria-expanded={open} onClick={() => setSetOpen(!setOpen)}>
+                <span className="nav-ico" aria-hidden="true">⚙️</span><span className="nav-lbl">ตั้งค่า</span><span className="chev" aria-hidden="true">▼</span>
               </button>
               {open && (
                 <div className="nav-sub">
@@ -225,9 +193,9 @@ function Shell({ me, setMe }) {
                   ))}
                 </div>
               )}
-            </Fragment>
+            </>
           );
-        })}
+        })()}
         {me.role === 'master' ? (
           <button type="button" className="conn" onClick={() => go('db')} aria-label="ดูสถานะระบบ">
             <span><i className={'dot' + (status?.overall === 'ok' ? ' live' : '')} style={{ background: STATE[status?.overall]?.color || '#94A3B8' }} />{status ? OVERALL[status.overall]?.[0] : 'กำลังเช็กระบบ…'}</span>
