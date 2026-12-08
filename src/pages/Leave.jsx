@@ -3,6 +3,9 @@ import { sb, fetchLeavesRange, dateLabel, monthRange, DEMO } from '../lib/supaba
 import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table, DateRange } from '../ui.jsx';
 import { buildLeavePdf, downloadPdf } from '../lib/leavePdf.js';
+import { divisionOfDept } from '../lib/division.js';
+
+const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 // รายการวันที่ตั้งแต่ from ถึง to (รวมหัวท้าย)
@@ -30,7 +33,7 @@ const splitNote = (note) => {
   return r ? { reason: r, detail: n.slice(r.length + 1).trim(), phone } : { reason: n ? 'อื่นๆ' : 'ลากิจ', detail: n, phone };
 };
 
-export default function Leave({ employees, version }) {
+export default function Leave({ employees, version, division, embedded }) {
   const [leaves, setLeaves] = useState([]);
   const [form, setForm] = useState({ id: null, employee_id: '', date: today(), to: today(), kind: 'full', reason: 'ลากิจ', detail: '', phone: '' });
   const [msg, setMsg] = useState(null);
@@ -39,15 +42,16 @@ export default function Leave({ employees, version }) {
   const [pick, setPick] = useState(new Set());
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
-  const [dept, setDept] = useState('พนักงานขับรถ');
+  const deptOpts = division ? DEPTS.filter((d) => divisionOfDept(d) === division) : DEPTS;
+  const pool = division ? employees.filter((e) => divisionOfDept(e.department) === division) : employees;
+  const [dept, setDept] = useState(deptOpts[0] || 'พนักงานขับรถ');
   const [listDept, setListDept] = useState('');
   const [listWho, setListWho] = useState('');
   const [range, setRange] = useState(() => {
     const [from, to] = monthRange(today().slice(0, 7));
     return { from, to };
   });
-  const staff = employees.filter((e) => e.department === dept);
+  const staff = pool.filter((e) => e.department === dept);
   const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
   useEffect(() => {
     if (!staff.some((e) => String(e.id) === String(form.employee_id))) {
@@ -91,8 +95,9 @@ export default function Leave({ employees, version }) {
     setTick((t) => t + 1);
   };
 
-  const listStaff = employees.filter((e) => !listDept || e.department === listDept);
+  const listStaff = pool.filter((e) => !listDept || e.department === listDept);
   const shown = leaves
+    .filter((l) => !division || (empById[l.employee_id] && divisionOfDept(empById[l.employee_id].department) === division))
     .filter((l) => !listDept || empById[l.employee_id]?.department === listDept)
     .filter((l) => !listWho || String(l.employee_id) === listWho);
   const full = shown.filter((l) => l.kind === 'full').length;
@@ -124,12 +129,12 @@ export default function Leave({ employees, version }) {
 
   return (
     <>
-      <Banner kicker={`บันทึกวันลาเต็มวัน / ครึ่งวัน · ${rangeLabel}`} title="วันทำงาน / ลา"
-        stats={[['ลาในช่วงนี้ (วัน)', total], ['ลาเต็มวัน', full], ['ลาครึ่งวัน', half]]} />
+      {!embedded && <Banner kicker={`บันทึกวันลาเต็มวัน / ครึ่งวัน · ${rangeLabel}`} title="วันทำงาน / ลา"
+        stats={[['ลาในช่วงนี้ (วัน)', total], ['ลาเต็มวัน', full], ['ลาครึ่งวัน', half]]} />}
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #10B981' }}>
         <h2 style={{ margin: 0, fontSize: 18, color: '#047857' }}>{form.id ? 'แก้ไขการลา' : 'บันทึกการลา'}</h2>
         <div className="filters" style={{ padding: 0 }}>
-          <Select label="แผนก" value={dept} onChange={setDept} options={DEPTS.map((d) => [d, d])} />
+          <Select label="แผนก" value={dept} onChange={setDept} options={deptOpts.map((d) => [d, d])} />
           <Select label="ชื่อ" value={form.employee_id} onChange={(v) => setForm({ ...form, employee_id: v })}
             options={staff.length ? staff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`]) : [['', 'ไม่มีพนักงานในแผนกนี้']]} />
           <label className="field">{form.id ? 'วันที่' : 'ลาตั้งแต่วันที่'}
@@ -166,7 +171,7 @@ export default function Leave({ employees, version }) {
       </section>
       <section className="card filters">
         <DateRange value={range} onChange={setRange} />
-        <Select label="แผนก" value={listDept} onChange={(v) => { setListDept(v); setListWho(''); }} options={[['', 'ทุกแผนก'], ...DEPTS.map((d) => [d, d])]} />
+        <Select label="แผนก" value={listDept} onChange={(v) => { setListDept(v); setListWho(''); }} options={[['', 'ทุกแผนก'], ...deptOpts.map((d) => [d, d])]} />
         <Select label="พนักงาน" value={listWho} onChange={setListWho}
           options={[['', 'ทุกคน'], ...listStaff.map((e) => [String(e.id), `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง|คุณ)\s*/, '')}`])]} />
       </section>

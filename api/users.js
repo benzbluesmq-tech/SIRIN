@@ -8,7 +8,7 @@ const okPassword = (p) => typeof p === 'string' && p.length >= 6 && p.length <= 
 
 const DEFAULT_ADMIN_PERMS = { dash: true, sales: true, drivers: true, leave: true, pay: false, emp: true, reports: true, db: true, status: true, emp_wage: false, sales_pay: false };
 const ONLINE_MS = 3 * 60 * 1000;
-const PERM_LABEL = { dash: 'แดชบอร์ด', sales: 'ยอดขาย', drivers: 'คนขับ', leave: 'วันทำงาน/ลา', pay: 'ค่าเที่ยว & ค่าจ้าง', emp: 'พนักงาน', reports: 'รายงานประจำวัน', db: 'ฐานข้อมูล', status: 'สถานะระบบ', emp_wage: 'ค่าแรงในหน้าพนักงาน', sales_pay: 'ค่าคอม/เงินเดือนในหน้ายอดขาย' };
+const PERM_LABEL = { dash: 'แดชบอร์ด', sales: 'ยอดขาย', drivers: 'คนขับ', leave: 'วันทำงาน/ลา', pay: 'ค่าเที่ยว & ค่าจ้าง', emp: 'พนักงาน', reports: 'รายงานประจำวัน', db: 'ฐานข้อมูล', shop: 'หน้าร้าน', concrete: 'คอนกรีต', status: 'สถานะระบบ', emp_wage: 'ค่าแรงในหน้าพนักงาน', sales_pay: 'ค่าคอม/เงินเดือนในหน้ายอดขาย' };
 
 export default async function handler(req, res) {
   try {
