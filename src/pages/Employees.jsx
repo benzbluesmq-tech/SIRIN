@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { sb, DEMO, fetchEmployees, saveEmployee } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
+import { divisionOfDept, DIV_LABEL } from '../lib/division.js';
 
 const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
 const EMPTY = {
@@ -30,11 +31,15 @@ function Text({ label, value, onChange, placeholder }) {
   );
 }
 
-export default function Employees({ reload, can }) {
+export default function Employees({ reload, can, division }) {
   const money = can ? can('emp_wage') : true;
   const [emps, setEmps] = useState([]);
   const [trucks, setTrucks] = useState([]);
-  const [form, setForm] = useState(EMPTY);
+  // รายการแผนก = แผนกมาตรฐาน + แผนกที่เคยพิมพ์ไว้กับพนักงานคนใดก็ได้ (อัตโนมัติ ไม่ต้องตั้งค่าเพิ่ม)
+  const deptNames = [...new Set([...DEPTS, ...emps.map((e) => e.department).filter(Boolean)])];
+  const deptOpts = division ? deptNames.filter((d) => divisionOfDept(d) === division) : deptNames;
+  const blank = { ...EMPTY, department: deptOpts[0] || EMPTY.department };
+  const [form, setForm] = useState(blank);
   const [truck, setTruck] = useState(EMPTY_TRUCK);
   const [msg, setMsg] = useState(null);
   const [tmsg, setTmsg] = useState(null);
@@ -61,7 +66,7 @@ export default function Employees({ reload, can }) {
       full_name: form.full_name.trim(),
       nickname: form.nickname.trim().replace(/\s/g, ''),
       aliases: form.aliases.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
-      department: form.department,
+      department: form.department.trim(),
       truck_plate: drv ? form.truck_plate || null : null,
       plant: form.department === 'พนักงานโหลด' || form.department === 'พนักงานโกย' ? Number(form.plant || 1) : null,
       trip_rate: drv || form.department === 'พนักงานโหลด' ? n(form.trip_rate) ?? 0 : 0,
@@ -82,7 +87,7 @@ export default function Employees({ reload, can }) {
     }
     logActivity(form.id ? 'emp_edit' : 'emp_add', `${row.nickname} · ${row.department}`);
     setMsg({ text: form.id ? `แก้ไขข้อมูล ${row.nickname} แล้ว` : `เพิ่ม ${row.nickname} แล้ว` });
-    setForm(EMPTY);
+    setForm(blank);
     refresh();
   };
 
@@ -136,21 +141,25 @@ export default function Employees({ reload, can }) {
   const isDriver = form.department === 'พนักงานขับรถ';
   const isLoader = form.department === 'พนักงานโหลด';
   const isPlantStaff = isLoader || form.department === 'พนักงานโกย';
-  const list = emps.filter((e) => (showOff === 'all' ? true : showOff === 'on' ? e.active : !e.active));
+  const pool = division ? emps.filter((e) => divisionOfDept(e.department) === division) : emps;
+  const list = pool.filter((e) => (showOff === 'all' ? true : showOff === 'on' ? e.active : !e.active));
 
   return (
     <>
-      <Banner kicker="เพิ่ม แก้ไข และปิดใช้งานพนักงาน / รถ" title="พนักงาน"
-        stats={[['พนักงานทั้งหมด', emps.filter((e) => e.active).length], ['คนขับ', emps.filter((e) => e.active && e.department === 'พนักงานขับรถ').length], ['พนักงานขาย', emps.filter((e) => e.active && e.department === 'พนักงานขาย').length]]} />
+      <Banner kicker={division ? `พนักงาน · ${DIV_LABEL[division]}` : "เพิ่ม แก้ไข และปิดใช้งานพนักงาน / รถ"} title={division ? DIV_LABEL[division] : "พนักงาน"}
+        stats={[['พนักงานทั้งหมด', pool.filter((e) => e.active).length], ['คนขับ', pool.filter((e) => e.active && e.department === 'พนักงานขับรถ').length], ['พนักงานขาย', pool.filter((e) => e.active && e.department === 'พนักงานขาย').length]]} />
 
       <section className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16, borderTop: '5px solid #5B6BE8' }}>
         <h2 style={{ margin: 0, fontSize: 18, color: '#262C5E' }}>{form.id ? `แก้ไขข้อมูล ${form.nickname}` : 'เพิ่มพนักงานใหม่'}</h2>
         <div className="filters" style={{ padding: 0 }}>
-          <Select label="1. เลือกแผนก" value={form.department} onChange={(d) => setForm((f) => ({
-            ...f, department: d,
-            // ค่าเริ่มต้นตามแผนก (เฉพาะตอนเพิ่มใหม่)
-            trip_rate: f.id ? f.trip_rate : d === 'พนักงานโหลด' ? 10 : d === 'พนักงานขับรถ' ? 90 : f.trip_rate
-          }))} options={DEPTS.map((d) => [d, d])} />
+          <label className="field">1. เลือกหรือพิมพ์แผนก
+            <input className="sel" list="dept-options" value={form.department} placeholder="เลือกจากรายการ หรือพิมพ์แผนกใหม่" onChange={(e) => { const d = e.target.value; setForm((f) => ({
+              ...f, department: d,
+              // ค่าเริ่มต้นตามแผนก (เฉพาะตอนเพิ่มใหม่)
+              trip_rate: f.id ? f.trip_rate : d === 'พนักงานโหลด' ? 10 : d === 'พนักงานขับรถ' ? 90 : f.trip_rate
+            })); }} />
+            <datalist id="dept-options">{deptOpts.map((d) => <option key={d} value={d} />)}</datalist>
+          </label>
         </div>
         <div className="filters" style={{ padding: 0 }}>
           <Text label="ชื่อ-นามสกุล" value={form.full_name} onChange={set('full_name')} placeholder="นาย สมชาย ใจดี" />
@@ -188,7 +197,7 @@ export default function Employees({ reload, can }) {
         )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button type="button" className="btn" onClick={save}>{form.id ? 'บันทึกการแก้ไข' : '+ เพิ่มพนักงาน'}</button>
-          {form.id && <button type="button" className="btn ghost" onClick={() => { setForm(EMPTY); setMsg(null); }}>ยกเลิก</button>}
+          {form.id && <button type="button" className="btn ghost" onClick={() => { setForm(blank); setMsg(null); }}>ยกเลิก</button>}
         </div>
         {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       </section>
@@ -240,7 +249,7 @@ export default function Employees({ reload, can }) {
             <td>{t.number ?? '—'}</td>
             <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{t.plate}</td>
             <td>{t.kind}</td>
-            <td>{emps.filter((e) => e.active && e.truck_plate === t.plate).map((e) => e.nickname).join(', ') || '—'}</td>
+            <td>{pool.filter((e) => e.active && e.truck_plate === t.plate).map((e) => e.nickname).join(', ') || '—'}</td>
             <td><button type="button" className="link red" onClick={() => removeTruck(t)}>ลบ</button></td>
           </tr>
         ))}
