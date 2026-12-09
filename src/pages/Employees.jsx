@@ -3,8 +3,7 @@ import { sb, DEMO, fetchEmployees, saveEmployee } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
 import { Banner, Select, Table } from '../ui.jsx';
 import { divisionOfDept, DIV_LABEL } from '../lib/division.js';
-
-const DEPTS = ['พนักงานขับรถ', 'พนักงานขาย', 'พนักงานโหลด', 'พนักงานโกย'];
+import { DEPTS, departmentsOf } from '../lib/staff.js';
 const EMPTY = {
   id: null, full_name: '', nickname: '', aliases: '', department: DEPTS[0], truck_plate: '',
   trip_rate: 90, mix: false, mix_rate: 40, mix_max_queue: 2, daily_wage: 400, social_security: 600, active: true,
@@ -36,7 +35,7 @@ export default function Employees({ reload, can, division }) {
   const [emps, setEmps] = useState([]);
   const [trucks, setTrucks] = useState([]);
   // รายการแผนก = แผนกมาตรฐาน + แผนกที่เคยพิมพ์ไว้กับพนักงานคนใดก็ได้ (อัตโนมัติ ไม่ต้องตั้งค่าเพิ่ม)
-  const deptNames = [...new Set([...DEPTS, ...emps.map((e) => e.department).filter(Boolean)])];
+  const deptNames = departmentsOf(emps);
   const deptOpts = division ? deptNames.filter((d) => divisionOfDept(d) === division) : deptNames;
   const blank = { ...EMPTY, department: deptOpts[0] || EMPTY.department };
   const [form, setForm] = useState(blank);

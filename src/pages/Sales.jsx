@@ -3,6 +3,7 @@ import YearTarget from './YearTarget.jsx';
 import { fetchSalesRange, fetchLeavesRange, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
 import { commission, salesWage } from '../lib/commission.js';
 import { Banner, Select, Table, DateRange, useDateRange, fullMonthOf } from '../ui.jsx';
+import { staffIn, staffLabel } from '../lib/staff.js';
 
 function MoneyCard({ label, value, hint, bg, fg, solid }) {
   return (
@@ -101,8 +102,9 @@ export default function Sales({ employees, month: lastMonth, version, can, me })
         stats={[['ยอดขายรวม', `${baht(totSales)} ฿`], ['คิวรวม', q(totQueue)], ['จำนวนงาน', merged.length]]} />
       <section className="card filters">
         <DateRange value={range} onChange={setRange} />
+        {/* ตัวเลือกมาจากรายชื่อหน้าพนักงาน (แผนกพนักงานขาย) */}
         <Select label="พนักงานขาย" value={who} onChange={setWho}
-          options={[['', 'ทั้งหมด'], ...people.map((p) => [p.key, p.emp ? `${p.key} · ${p.emp.full_name.replace('นาย ', '').replace('นาง ', '').replace('นางสาว ', '')}` : p.key])]} />
+          options={[['', 'ทั้งหมด'], ...staffIn(employees, 'พนักงานขาย').map((e) => [e.nickname, staffLabel(e)])]} />
       </section>
 
       {lockedPay && <div className="msg" style={{ background: '#EEF0FB', color: '#5A6290' }}>ค่าคอม / เงินเดือน คิดเป็นรายเดือน · เลือกวันที่ 1 ถึงสิ้นเดือนเพื่อดู</div>}
@@ -111,7 +113,7 @@ export default function Sales({ employees, month: lastMonth, version, can, me })
         <Table head={money ? ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย', 'ค่าคอมมิชชั่น'] : ['พนักงานขาย', 'งาน', 'คิว', 'ยอดขาย']} empty={loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูลยอดขายในช่วงนี้'}
           foot={[`รวม ${people.length} คน`, people.reduce((a, p) => a + p.jobs, 0), `${q(people.reduce((a, p) => a + p.queue, 0))} คิว`, `${baht(people.reduce((a, p) => a + p.total, 0))} ฿`, ...(money ? [`${baht(people.reduce((a, p) => a + p.com.amount, 0))} ฿`] : [])]}>
           {people.map((p) => (
-            <tr key={p.key} style={{ cursor: 'pointer' }} onClick={() => setWho(p.key)}>
+            <tr key={p.key} style={{ cursor: p.emp ? 'pointer' : 'default' }} onClick={() => p.emp && setWho(p.key)}>
               <td style={{ fontWeight: 600 }}>{p.key}{!p.emp && <span className="pill" style={{ marginLeft: 8, background: '#EEF0FB', color: '#7A82A8' }}>ยังไม่อยู่ในรายชื่อพนักงาน</span>}</td>
               <td>{p.jobs}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{q(p.queue)} คิว</td>

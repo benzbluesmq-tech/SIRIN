@@ -3,6 +3,7 @@ import { fetchLeaves, fetchSales, fetchTransfers, addTransfer, removeTransfer, m
 import { logActivity } from '../lib/activity.js';
 import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
+import { departmentsOf } from '../lib/staff.js';
 import { useTrips, driverList } from './Drivers.jsx';
 import Payslip from '../Payslip.jsx';
 
@@ -95,7 +96,6 @@ function DriverPay({ me, employees, months, month, setMonth, version, deptSelect
   );
 }
 
-const DEPTS = [['พนักงานขับรถ', 'คนขับ'], ['พนักงานโหลด', 'พนักงานโหลด'], ['พนักงานโกย', 'พนักงานโกย']];
 const short = (e) => `${e.nickname} · ${e.full_name.replace(/^(นาย|นางสาว|นาง)\s*/, '')}${e.plant ? ` (แพล้น ${e.plant})` : ''}`;
 
 function useLeaves(month, version) {
@@ -297,11 +297,13 @@ function ExportBar({ month }) {
 
 export default function Pay(props) {
   const [dept, setDept] = useState('พนักงานขับรถ');
-  const deptSelect = <Select label="แผนก" value={dept} onChange={setDept} options={DEPTS} />;
-  const C = dept === 'พนักงานโหลด' ? LoaderPay : dept === 'พนักงานโกย' ? ShovelPay : DriverPay;
+  // แผนกจากหน้าพนักงาน (ยกเว้นพนักงานขาย ค่าจ้างอยู่หน้ายอดขาย)
+  const payDepts = departmentsOf(props.employees).filter((d) => d !== 'พนักงานขาย');
+  const deptSelect = <Select label="แผนก" value={dept} onChange={setDept} options={payDepts.map((d) => [d, d])} />;
+  const C = dept === 'พนักงานโหลด' ? LoaderPay : dept === 'พนักงานโกย' ? ShovelPay : dept === 'พนักงานขับรถ' ? DriverPay : null;
   return (
     <>
-      <C {...props} deptSelect={deptSelect} />
+      {C ? <C {...props} deptSelect={deptSelect} /> : <>{deptSelect}<div className="msg">แผนกนี้ยังไม่มีหน้าคำนวณค่าจ้าง</div></>}
       <ExportBar month={props.month} />
     </>
   );
