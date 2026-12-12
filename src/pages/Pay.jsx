@@ -77,18 +77,24 @@ function DriverPay({ me, employees, months, month, setMonth, version, deptSelect
           คิดแบบค่าเที่ยวขั้นต่ำ · มี {r.minTrips} เที่ยวที่คิวไม่เกิน {emp.mix_max_queue} คิว (จ่าย {emp.mix_rate} ฿) จากทั้งหมด {r.tripCount} เที่ยว
         </div>
       )}
+      {r?.halfRuns > 0 && (
+        <div className="msg" style={{ background: '#FEF3C7', color: '#92400E' }}>
+          ⚠️ มี {r.halfRuns} วันที่ {emp.nickname} วิ่งงานแต่ลงลาครึ่งวันไว้ในระบบลา (แถวสีเหลือง) · ตรวจสอบก่อนจ่าย
+        </div>
+      )}
       {r && <Payslip me={me} people={drivers} who={driver} onWho={setDriver} emp={emp} r={r} month={month} periodId={Number(period)} />}
-      <Table head={curMode === 'min' ? ['วันที่', 'จำนวนเที่ยว', 'เที่ยวขั้นต่ำ', 'คิว', 'จำนวนเงิน'] : ['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน']} empty="ไม่มีเที่ยววิ่งในงวดนี้"
+      <Table head={curMode === 'min' ? ['วันที่', 'จำนวนเที่ยว', 'เที่ยวขั้นต่ำ', 'คิว', 'จำนวนเงิน', 'หมายเหตุ'] : ['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน', 'หมายเหตุ']} empty="ไม่มีเที่ยววิ่งในงวดนี้"
         foot={curMode === 'min'
-          ? [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, `${r?.minTrips ?? 0} เที่ยว`, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`]
-          : [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`]}>
+          ? [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, `${r?.minTrips ?? 0} เที่ยว`, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`, '']
+          : [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`, '']}>
         {(r?.rows || []).map((d) => (
-          <tr key={d.date}>
+          <tr key={d.date} className={d.halfLeave ? 'hl-leave' : ''}>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(d.date)}</td>
             <td>{d.trips}</td>
             {curMode === 'min' && <td>{d.minTrips ? <span className="pill" style={{ background: '#E6E9FB', color: '#3A46B5' }}>{d.minTrips} เที่ยว</span> : '—'}</td>}
             <td>{d.queue}</td>
             <td style={{ color: '#3A46B5', fontWeight: 600 }}>{baht(d.amount)} ฿</td>
+            <td>{d.remark ? <span className="tag" style={{ margin: 0, background: '#F59E0B', color: '#fff' }}>{d.remark}</span> : ''}</td>
           </tr>
         ))}
       </Table>

@@ -43,10 +43,16 @@ export function calcPay({ month, periodId, emp, trips, leaves }) {
     r.amount += fee;
     if (fee < Number(emp?.trip_rate ?? 90)) r.minTrips += 1;
   }
-  const rows = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+  // วันที่มีเที่ยววิ่งแต่ลงลาครึ่งวันในระบบลา → ไฮไลต์ + หมายเหตุ
+  const halfBy = Object.fromEntries(leaves.filter((l) => l.kind === 'half').map((l) => [l.date, l]));
+  const rows = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)).map((r) => {
+    const h = halfBy[r.date];
+    return h ? { ...r, halfLeave: true, remark: `ลาครึ่งวัน${h.note ? ` · ${h.note}` : ''}` } : r;
+  });
   const fee = rows.reduce((s, r) => s + r.amount, 0);
   const tax = Math.round(fee * TAX_RATE * 100) / 100;
   const leaveDays = leaves.reduce((s, l) => s + Number(l.days), 0);
+  const halfRuns = rows.filter((r) => r.halfLeave).length;
   const isLast = periodId === 3;
   const workDays = daysInMonth(month) - leaveDays;
   const wage = isLast ? workDays * Number(emp?.daily_wage ?? 400) : 0;
@@ -56,7 +62,7 @@ export function calcPay({ month, periodId, emp, trips, leaves }) {
     tripCount: list.length,
     minTrips: rows.reduce((s, r) => s + r.minTrips, 0),
     queue: list.reduce((s, t) => s + Number(t.queue), 0),
-    fee, tax, wage, social, leaveDays, workDays, isLast,
+    fee, tax, wage, social, leaveDays, workDays, isLast, halfRuns,
     net: fee - tax + wage - social
   };
 }
