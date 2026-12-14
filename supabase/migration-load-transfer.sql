@@ -9,6 +9,8 @@ create table if not exists load_transfers (
   created_at timestamptz default now(),
   unique (date, from_employee_id)
 );
+-- amount: จำนวนเงินที่โยก (ว่าง = โยกทั้งวัน)
+alter table load_transfers add column if not exists amount numeric;
 create index if not exists load_transfers_date_idx on load_transfers(date);
 
 alter table load_transfers enable row level security;

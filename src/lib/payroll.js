@@ -33,7 +33,11 @@ export function buildPayroll({ month, periodId, employees, trips, leaves, sales,
       const r = calcPay({ month, periodId, emp, trips: mine, leaves: myLeaves });
       // ช่องวันที่ = ค่าเที่ยวของวันนั้น (บาท)
       const perDay = Object.fromEntries(r.rows.map((x) => [Number(x.date.slice(8, 10)), x.amount]));
-      for (const d of days) cells[d] = leaveByDay[d] ? leaveMark(leaveByDay[d]) : perDay[d] || null;
+      // ลาครึ่งวันแต่มีเที่ยววิ่ง = "ค่าเที่ยว/ลา 1/2 วัน" เช่น 180/ลา 1/2 วัน
+      for (const d of days) {
+        const l = leaveByDay[d];
+        cells[d] = l && l.kind === 'half' && perDay[d] ? `${perDay[d]}/ลา 1/2 วัน` : l ? leaveMark(l) : perDay[d] || null;
+      }
       row = {
         group: 'driver', trips: r.tripCount, tripFee: r.fee,
         wageDays: r.isLast ? r.workDays : null, wage: r.isLast ? r.wage : null,

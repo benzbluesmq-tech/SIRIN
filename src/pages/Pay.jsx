@@ -129,13 +129,18 @@ function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect
   // คนรับโยก: พนักงานโหลด / โกย ที่ทำงานอยู่ ยกเว้นตัวเอง
   const takers = employees.filter((e) => e.active !== false && e.id !== emp?.id && ['พนักงานโหลด', 'พนักงานโกย'].includes(e.department));
 
-  const doMove = async (row, toId) => {
+  const [toId, setToId] = useState('');
+  const [amt, setAmt] = useState('');
+  const openPick = (row) => { setPick(row.key); setToId(''); setAmt(String(row.gross)); };
+  const doMove = async (row) => {
     const to = employees.find((e) => e.id === Number(toId));
-    if (!to) return;
+    if (!to) { setMsg({ err: true, text: 'เลือกคนรับก่อน' }); return; }
+    const n = Number(amt);
+    if (!(n > 0) || n > row.gross) { setMsg({ err: true, text: `จำนวนเงินต้องมากกว่า 0 และไม่เกิน ${baht(row.gross)} ฿` }); return; }
     try {
-      await addTransfer({ date: row.date, plant: emp.plant ?? null, from_employee_id: emp.id, to_employee_id: to.id });
-      logActivity('load_transfer', `${dateLabel(row.date)} · ${emp.nickname} → ${to.nickname} · ${row.trucks} คัน`);
-      setMsg({ text: `โยกค่าโหลด ${dateLabel(row.date)} ให้ ${to.nickname} แล้ว` });
+      await addTransfer({ date: row.date, plant: emp.plant ?? null, from_employee_id: emp.id, to_employee_id: to.id, amount: n >= row.gross ? null : n });
+      logActivity('load_transfer', `${dateLabel(row.date)} · ${emp.nickname} → ${to.nickname} · ${baht(n)} ฿${n < row.gross ? ` (จาก ${baht(row.gross)} ฿)` : ''}`);
+      setMsg({ text: `โยกค่าโหลด ${dateLabel(row.date)} ให้ ${to.nickname} ${baht(n)} ฿ แล้ว` });
       setPick(null); setTick((t) => t + 1);
     } catch (e) { setMsg({ err: true, text: e.message }); }
   };
@@ -147,7 +152,7 @@ function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect
       setMsg({ text: 'ยกเลิกการโยกแล้ว' }); setTick((t) => t + 1);
     } catch (e) { setMsg({ err: true, text: e.message }); }
   };
-  const paid = (r?.rows || []).filter((d) => !d.outTo);
+  const paid = (r?.rows || []).filter((d) => d.amount > 0);
 
   return (
     <>
@@ -181,32 +186,35 @@ function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect
         {(r?.rows || []).map((d) => {
           const warn = d.leave && !d.outTo && !d.inFrom;
           return (
-            <tr key={d.key} className={warn ? 'hl-leave' : d.outTo ? 'row-out' : d.inFrom ? 'row-in' : ''}>
+            <tr key={d.key} className={warn ? 'hl-leave' : d.outTo && !d.partial ? 'row-out' : d.inFrom ? 'row-in' : ''}>
               <td style={{ whiteSpace: 'nowrap' }}>
                 {dateLabel(d.date)}
                 {d.leave && <span className="tag" style={{ background: '#F59E0B', color: '#fff' }}>{d.leave.kind === 'half' ? 'ลาครึ่งวัน' : 'ลา'}</span>}
               </td>
               <td>{d.jobs}</td>
               <td>{d.queue}</td>
-              <td>{d.outTo ? <s>{d.trucks}</s> : d.trucks}</td>
-              <td style={{ color: d.outTo ? '#9AA1C4' : '#3A46B5', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                {d.outTo ? <><s>{baht(d.gross)}</s> 0 ฿</> : `${baht(d.amount)} ฿`}
+              <td>{d.outTo && !d.partial ? <s>{d.trucks}</s> : d.trucks}</td>
+              <td style={{ color: d.outTo && !d.partial ? '#9AA1C4' : '#3A46B5', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                {d.outTo || d.partial ? <><s style={{ color: '#9AA1C4', fontWeight: 400 }}>{baht(d.gross)}</s> {baht(d.amount)} ฿</> : `${baht(d.amount)} ฿`}
               </td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 {d.outTo ? (
-                  <>→ {d.outTo} <button type="button" className="link red" onClick={() => undo(d)}>ยกเลิก</button></>
+                  <>→ {d.outTo} {baht(d.moved)} ฿ <button type="button" className="link red" onClick={() => undo(d)}>ยกเลิก</button></>
                 ) : d.inFrom ? (
-                  <><span className="tag" style={{ margin: 0, background: '#D1FAE5', color: '#047857' }}>รับแทน {d.inFrom}{d.inPlant ? ` · แพล้น ${d.inPlant}` : ''}</span> <button type="button" className="link red" onClick={() => undo(d)}>ยกเลิก</button></>
+                  <><span className="tag" style={{ margin: 0, background: '#D1FAE5', color: '#047857' }}>รับแทน {d.inFrom}{d.inPlant ? ` · แพล้น ${d.inPlant}` : ''}{d.partial ? ` · ${baht(d.moved)} ฿` : ''}</span> <button type="button" className="link red" onClick={() => undo(d)}>ยกเลิก</button></>
                 ) : pick === d.key ? (
-                  <>
-                    <select className="mini-sel" defaultValue="" autoFocus onChange={(e) => doMove(d, e.target.value)}>
+                  <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <select className="mini-sel" value={toId} autoFocus onChange={(e) => setToId(e.target.value)}>
                       <option value="" disabled>เลือกคนรับ…</option>
                       {takers.map((e) => <option key={e.id} value={e.id}>{e.nickname}{e.plant ? ` (แพล้น ${e.plant})` : ''}</option>)}
                     </select>
+                    <input className="mini-sel" type="number" inputMode="decimal" min="1" max={d.gross} step="any" value={amt}
+                      onChange={(e) => setAmt(e.target.value)} style={{ width: 90 }} aria-label="จำนวนเงินที่โยก" /> ฿
+                    <button type="button" className="link" style={{ fontWeight: 700 }} onClick={() => doMove(d)}>ยืนยัน</button>
                     <button type="button" className="link" onClick={() => setPick(null)}>ปิด</button>
-                  </>
+                  </span>
                 ) : (
-                  <button type="button" className={'link' + (warn ? ' red' : '')} style={warn ? { fontWeight: 700 } : null} onClick={() => setPick(d.key)}>โยก</button>
+                  <button type="button" className={'link' + (warn ? ' red' : '')} style={warn ? { fontWeight: 700 } : null} onClick={() => openPick(d)}>โยก</button>
                 )}
               </td>
             </tr>

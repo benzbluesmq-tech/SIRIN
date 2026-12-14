@@ -96,23 +96,28 @@ export function calcLoadPay({ month, periodId, emp, sales, leaves, transfers = [
   for (const date of dates) {
     const d = sumDay(date, emp?.plant);
     const out = transfers.find((t) => t.from_employee_id === emp?.id && t.date === date);
+    const gross = d.trucks * rate;
+    // amount ว่าง = โยกทั้งวัน · ระบุจำนวนเงิน = โยกบางส่วน (ไม่เกินค่าโหลดวันนั้น)
+    const moved = out ? Math.min(gross, out.amount == null ? gross : Number(out.amount)) : 0;
     rows.push({
-      key: date, date, ...d, gross: d.trucks * rate,
-      amount: out ? 0 : d.trucks * rate,
+      key: date, date, ...d, gross,
+      amount: gross - moved, moved,
       leave: leaveBy[date] || null,
-      transferId: out?.id ?? null, outTo: out ? nick(out.to_employee_id) : null
+      transferId: out?.id ?? null, outTo: out ? nick(out.to_employee_id) : null,
+      partial: !!out && moved < gross
     });
   }
   for (const t of transfers.filter((x) => x.to_employee_id === emp?.id && inPeriod(x.date, period))) {
     const d = sumDay(t.date, t.plant);
+    const gross = d.trucks * rate;
+    const got = Math.min(gross, t.amount == null ? gross : Number(t.amount));
     rows.push({
-      key: `${t.date}-in-${t.id}`, date: t.date, ...d, gross: d.trucks * rate, amount: d.trucks * rate,
+      key: `${t.date}-in-${t.id}`, date: t.date, ...d, gross, amount: got, moved: got, partial: got < gross,
       leave: leaveBy[t.date] || null, transferId: t.id, inFrom: nick(t.from_employee_id), inPlant: t.plant
     });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || (a.inFrom ? 1 : 0) - (b.inFrom ? 1 : 0));
-  const paid = rows.filter((r) => !r.outTo);
-  const fee = paid.reduce((a, r) => a + r.amount, 0);
+  const fee = rows.reduce((a, r) => a + r.amount, 0);
   const tax = Math.round(fee * TAX_RATE * 100) / 100;
   const leaveDays = leaves.reduce((a, l) => a + Number(l.days), 0);
   const isLast = periodId === 3;
@@ -122,7 +127,8 @@ export function calcLoadPay({ month, periodId, emp, sales, leaves, transfers = [
   const social = isLast ? Number(emp?.social_security ?? 600) : 0;
   return {
     rows, rate, fee, tax, wage, social, leaveDays, workDays, isLast, salaried,
-    trucks: paid.reduce((a, r) => a + r.trucks, 0),
+    // จำนวนคัน = เงินที่ได้ ÷ เรท (โยกบางส่วนอาจเป็นเศษคัน)
+    trucks: rate ? Math.round((fee / rate) * 10) / 10 : 0,
     conflicts: rows.filter((r) => r.leave && !r.outTo && !r.inFrom).length,
     outCount: rows.filter((r) => r.outTo).length,
     inCount: rows.filter((r) => r.inFrom).length,
