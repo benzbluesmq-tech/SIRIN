@@ -44,7 +44,6 @@ export default function Mix() {
   useEffect(() => { reload(); }, []);
 
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
-  const setMix = (k) => (v) => setF((p) => ({ ...p, mixer: { ...p.mixer, [k]: v } }));
   const setMat = (i, k) => (v) => setF((p) => ({ ...p, materials: p.materials.map((m, j) => (j === i ? { ...m, [k]: v } : m)) }));
 
   // คำนวณ: รวม = ผลรวมทุกวัตถุดิบ · W/C = น้ำ ÷ ซีเมนต์
@@ -120,23 +119,6 @@ export default function Mix() {
               ))}
             </div>
 
-            <div className="mix-sec mix-two">
-              <div>
-                <h3 className="mix-h">โม่</h3>
-                <Num label="กำลังการผลิต" value={f.mixer.capacity_pct} onChange={setMix('capacity_pct')} suffix="%" />
-                <Num label="กำลังการผลิตต่อ 1 ครั้ง" value={f.mixer.batch_capacity} onChange={setMix('batch_capacity')} />
-              </div>
-              <div>
-                <h3 className="mix-h">เวลา (วินาที)</h3>
-                <Num label="เวลาผสม (เวลาการผสมเปียก)" value={f.mixer.mix_sec} onChange={setMix('mix_sec')} suffix="วิ" />
-                <Num label="เวลาเปิดแคบ (เปิดประตูโม่เล็กน้อย)" value={f.mixer.open_narrow_sec} onChange={setMix('open_narrow_sec')} suffix="วิ" />
-                <Num label="ค้างเปิดแคบ (คอนกรีตลงทีละน้อย)" value={f.mixer.wait_narrow_sec} onChange={setMix('wait_narrow_sec')} suffix="วิ" />
-                <Num label="ค้างเปิดสุด (คอนกรีตลงเต็มที่)" value={f.mixer.wait_full_sec} onChange={setMix('wait_full_sec')} suffix="วิ" />
-              </div>
-              <label className="field">อัตราส่วน W/C (น้ำ ÷ ซีเมนต์)
-                <input className="sel" value={wc} readOnly />
-              </label>
-            </div>
           </fieldset>
 
           {msg && <div className={'msg' + (msg.err ? ' err' : '')} role="status">{msg.text}</div>}
