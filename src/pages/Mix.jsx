@@ -3,8 +3,16 @@ import { Banner } from '../ui.jsx';
 import { fetchMixes, saveMix, deleteMix } from '../lib/supabase.js';
 
 // กลุ่มวัตถุดิบและจำนวนช่อง ตามหน้าจอโปรแกรมสูตรผสมเดิม
-const GROUPS = [['หิน', 6], ['ซีเมนต์', 4], ['น้ำ', 2], ['สารเติม', 4]];
-const blankMaterials = () => GROUPS.flatMap(([g, n]) => Array.from({ length: n }, () => ({ group: g, name: '', sub: '', kg: '' })));
+const GROUPS = [['หิน/ทราย', 6], ['ซีเมนต์', 4], ['น้ำ', 2], ['สารเติม', 4]];
+// เริ่มที่ 1 ช่องต่อกลุ่ม · ผู้ใช้กด "+ เพิ่ม" เมื่อมีวัตถุดิบมากกว่า 1
+const emptyMat = (g) => ({ group: g, name: '', sub: '', kg: '' });
+const blankMaterials = () => GROUPS.map(([g]) => emptyMat(g));
+const isEmptyMat = (m) => !m.name && !m.sub && (m.kg === '' || m.kg == null);
+// ตัดช่องว่างทิ้ง แต่ให้เหลืออย่างน้อย 1 ช่องต่อกลุ่ม
+const normalize = (list) => GROUPS.flatMap(([g]) => {
+  const rows = (list || []).map((m) => (m.group === 'หิน' ? { ...m, group: 'หิน/ทราย' } : m)).filter((m) => m.group === g && !isEmptyMat(m)).map((m) => ({ ...m, kg: m.kg ?? '' }));
+  return rows.length ? rows : [emptyMat(g)];
+});
 const blank = () => ({
   id: null, name: '', description: '', product_code: '', slump: '', age_days: 28, cube_ksc: '', cylinder_ksc: '',
   materials: blankMaterials(),
@@ -44,6 +52,12 @@ export default function Mix() {
   useEffect(() => { reload(); }, []);
 
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
+  const addMat = (g) => setF((p) => {
+    const last = p.materials.map((m) => m.group).lastIndexOf(g);
+    const next = [...p.materials]; next.splice(last + 1, 0, emptyMat(g));
+    return { ...p, materials: next };
+  });
+  const delMat = (i) => setF((p) => ({ ...p, materials: p.materials.filter((_, j) => j !== i) }));
   const setMat = (i, k) => (v) => setF((p) => ({ ...p, materials: p.materials.map((m, j) => (j === i ? { ...m, [k]: v } : m)) }));
 
   // คำนวณ: รวม = ผลรวมทุกวัตถุดิบ · W/C = น้ำ ÷ ซีเมนต์
@@ -52,12 +66,12 @@ export default function Mix() {
   const cement = sumOf(f.materials.filter((m) => m.group === 'ซีเมนต์'));
   const wc = water && cement ? (water / cement).toFixed(2) : '—';
 
-  const pick = (m) => { setF({ ...m, mixer: { ...blank().mixer, ...m.mixer }, materials: m.materials?.length ? m.materials : blankMaterials() }); setMsg(null); };
+  const pick = (m) => { setF({ ...m, mixer: { ...blank().mixer, ...m.mixer }, materials: normalize(m.materials) }); setMsg(null); };
   const save = async () => {
     if (!f.name.trim()) { setMsg({ err: true, text: 'กรุณาใส่ชื่อสูตรผสม' }); return; }
     setBusy(true); setMsg(null);
     try {
-      const saved = await saveMix({ ...f, materials: f.materials.map((m) => ({ ...m, kg: m.kg === '' ? null : Number(m.kg) })) });
+      const saved = await saveMix({ ...f, materials: f.materials.filter((m) => !isEmptyMat(m)).map((m) => ({ ...m, kg: m.kg === '' ? null : Number(m.kg) })) });
       setF((p) => ({ ...p, id: saved.id ?? p.id }));
       setMsg({ text: 'บันทึกแล้ว' });
       reload();
@@ -113,8 +127,12 @@ export default function Mix() {
                       <input className="sel" placeholder={`${g} ${i - f.materials.findIndex((x) => x.group === g) + 1}`} value={m.name} onChange={(e) => setMat(i, 'name')(e.target.value)} />
                       <input className="sel" placeholder="รายละเอียด" value={m.sub} onChange={(e) => setMat(i, 'sub')(e.target.value)} />
                       <input className="sel" type="number" inputMode="decimal" placeholder="กก." value={m.kg} onChange={(e) => setMat(i, 'kg')(e.target.value)} />
+                      {f.materials.filter((x) => x.group === g).length > 1
+                        ? <button type="button" className="mix-del" onClick={() => delMat(i)} aria-label={`ลบช่อง${g}`}>✕</button>
+                        : <span />}
                     </div>
                   ))}
+                  <button type="button" className="mix-add" onClick={() => addMat(g)}>+ เพิ่ม{g}</button>
                 </div>
               ))}
             </div>

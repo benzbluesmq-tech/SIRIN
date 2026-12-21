@@ -15,8 +15,11 @@ create table if not exists mix_formulas (
 );
 alter table mix_formulas enable row level security;
 drop policy if exists mix_all on mix_formulas;
--- มาสเตอร์เท่านั้น
-create policy mix_all on mix_formulas for all to authenticated using (is_master()) with check (is_master());
+-- ทุกคนที่ล็อกอินอ่านได้ (ใช้คำนวณซีเมนต์ในหน้าแรก) · แก้ไขได้เฉพาะมาสเตอร์
+drop policy if exists mix_read on mix_formulas;
+drop policy if exists mix_write on mix_formulas;
+create policy mix_read on mix_formulas for select to authenticated using (true);
+create policy mix_write on mix_formulas for all to authenticated using (is_master()) with check (is_master());
 grant select, insert, update, delete on mix_formulas to authenticated;
 grant usage, select on sequence mix_formulas_id_seq to authenticated;
 grant all on mix_formulas to service_role;

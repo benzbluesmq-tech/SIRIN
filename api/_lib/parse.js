@@ -156,9 +156,12 @@ export function parseSalesRows(rows) {
     if (h) { cur = h; continue; }
     if (!cur) continue;
     const seq = num(r[0]);
-    const qty = num(r[10]);
+    const qtyText = String(r[10] ?? '').trim();
+    // จำนวนคิวที่เขียนว่า "รอ" (ยังไม่ยืนยันคิว) เก็บไว้ด้วย: คิว = ตัวเลขนำหน้า (ไม่มี = 0)
+    const waiting = qtyText.includes('รอ');
+    const qty = waiting ? (lead(qtyText) ?? 0) : num(r[10]);
     const site = String(r[2] ?? '').trim();
-    if (!seq || !site || qty == null || qty <= 0) continue;
+    if (!seq || !site || qty == null || (!waiting && qty <= 0)) continue;
     const price = lead(r[11]);
     const transport = lead(r[12]) || 0;
     const overtime = lead(r[13]) || 0;
@@ -176,6 +179,7 @@ export function parseSalesRows(rows) {
       customer: String(r[7] ?? '').replace(/\s+/g, ' ').trim() || null,
       strength: String(r[9] ?? '').trim() || null,
       queue: qty,
+      queue_note: waiting ? qtyText : null,
       price,
       transport,
       overtime,
