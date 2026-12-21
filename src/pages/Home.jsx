@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Logo, AddIcon, shrinkImage, Table } from '../ui.jsx';
 import { fetchSalesRange, moveJobPlant, fetchMixes } from '../lib/supabase.js';
+import { buildMaterialsPdf, mixByStrength } from '../lib/materialsPdf.js';
+import { downloadPdf } from '../lib/leavePdf.js';
 
 const KEY = 'sirin.home.wallpaper';
 const PLANTS = [1, 2];
@@ -9,7 +11,12 @@ const bangkokDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ban
 const qty = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 // ประเภทรถ: ตัดจำนวนราง ออก เหลือแค่ประเภท (เช่น "10 ลอ 2 ราง" -> "10 ลอ")
 const truckOnly = (v) => String(v || '').replace(/\d+\s*ราง/g, '').replace(/\s+/g, ' ').trim() || '—';
-const dayLabel = (s) => new Date(`${s}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+const dayLabel = (s) => new Date(`${s}T00:00:00`).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const t = (v) => (v == null || v === '' ? '—' : v);
+const money = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+const shiftDay = (s, n) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// ลำดับคอลัมน์ตามไฟล์ตารางงาน
+const HEAD = ['ลำดับ', 'เวลา', 'ที่อยู่หน้างาน', 'ประเภทงาน', 'สด/เครดิต', 'การจ่าย', 'การชำระ', 'ชื่อลูกค้า', 'เบอร์ติดต่อ', 'Strength', 'จำนวน', 'ราคา/คิว', 'ค่าขนส่ง', 'ค่าเกินเวลา', 'ยอดรวม', 'ประเภทรถ', 'หมายเหตุ', 'พนักงานขาย', 'คนขับ', 'โยกงาน'];
 
 // สรุปการใช้วัตถุดิบ (คอนกรีตตาม Strength): คิวรวมของแต่ละเกรด
 // เลขกำลังอัดนำหน้า เช่น "240ลดหิน20%" -> 240, "280 ทั่วไป" -> 280
@@ -45,7 +52,7 @@ function StrengthSummary({ list, cement }) {
 }
 
 // แถวงานหนึ่งรายการ พร้อมปุ่มโยกไปแพล้นอื่น
-function JobRow({ j, canMove, onMove }) {
+function JobRow({ j, no, canMove, onMove }) {
   const others = PLANTS.filter((p) => p !== j.plant);
   const [to, setTo] = useState(others[0] ?? '');
   const [busy, setBusy] = useState(false);
@@ -54,15 +61,26 @@ function JobRow({ j, canMove, onMove }) {
     try { await onMove(j, Number(to)); } finally { setBusy(false); }
   };
   return (
-    <tr>
-      <td>{dayLabel(j.date)}</td>
-      <td>{j.time || '—'}</td>
-      <td>{j.site || '—'}</td>
-      <td>{j.customer || '—'}</td>
-      <td>{j.strength || '—'}</td>
+    <tr className={j.queue_note ? 'row-wait' : undefined}>
+      <td>{no}</td>
+      <td>{t(j.time)}</td>
+      <td className="wrap">{t(j.site)}</td>
+      <td>{t(j.job_type)}</td>
+      <td>{t(j.pay_type)}</td>
+      <td>{t(j.pay_method)}</td>
+      <td>{t(j.pay_status)}</td>
+      <td className="wrap">{t(j.customer)}</td>
+      <td>{t(j.phone)}</td>
+      <td>{t(j.strength)}</td>
       <td>{j.queue_note ? <span className="q-wait" title={j.queue_note}>{j.queue ? `${qty(j.queue)} ` : ''}รอ</span> : qty(j.queue)}</td>
-      <td>{j.job_type || '—'}</td>
+      <td>{j.price_text || (j.price != null ? money(j.price) : '—')}</td>
+      <td>{money(j.transport)}</td>
+      <td>{money(j.overtime)}</td>
+      <td>{money(j.total)}</td>
       <td>{truckOnly(j.truck_type)}</td>
+      <td className="wrap">{t(j.note)}</td>
+      <td>{t(j.salesperson)}</td>
+      <td>{t(j.drivers)}</td>
       <td>
         {canMove && others.length > 0 && (
           <span className="job-move">
@@ -89,16 +107,29 @@ export default function Home({ version, can }) {
   const canMove = can ? can('sales') : true;
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
   const today = bangkokDay(now);
-  const [cement, setCement] = useState({});
-  useEffect(() => { fetchMixes().then((m) => setCement(cementByStrength(m))).catch(() => setCement({})); }, [version]);
+  const [day, setDay] = useState(today);
+  const [mixes, setMixes] = useState([]);
+  useEffect(() => { fetchMixes().then(setMixes).catch(() => setMixes([])); }, [version]);
+  const cement = cementByStrength(mixes);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const exportPdf = async () => {
+    setPdfBusy(true); setJobsErr('');
+    try {
+      const sections = groups.map((p) => ({ title: `แพล้น ${p}`, jobs: rowsOf(p) })).filter((x) => x.jobs.length);
+      const bytes = await buildMaterialsPdf({ dateText: dayLabel(day), sections, mixMap: mixByStrength(mixes) });
+      downloadPdf(bytes, `วัตถุดิบ ${day}.pdf`);
+    } catch (x) { setJobsErr(`สร้าง PDF ไม่สำเร็จ: ${x.message}`); }
+    finally { setPdfBusy(false); }
+  };
   useEffect(() => {
     let live = true;
     setJobsErr('');
-    fetchSalesRange(today, today)
+    if (!day) return () => { live = false; };
+    fetchSalesRange(day, day)
       .then((rows) => { if (live) setJobs([...rows].sort((a, b) => (a.seq || 0) - (b.seq || 0))); })
       .catch((x) => { if (live) { setJobs([]); setJobsErr(x.message || 'โหลดตารางงานไม่สำเร็จ'); } });
     return () => { live = false; };
-  }, [today, version, reload]);
+  }, [day, version, reload]);
   const moveJob = async (j, to) => {
     setJobsErr('');
     try { await moveJobPlant(j, to); setReload((n) => n + 1); } catch (x) { setJobsErr(x.message); }
@@ -118,9 +149,18 @@ export default function Home({ version, can }) {
     <section className="wallpaper" aria-label="หน้าแรก">
       <div className={'wp-bg' + (bg ? ' has' : '')} style={bg ? { backgroundImage: `url(${bg})` } : undefined} aria-hidden="true" />
       <div className="wp-sched">
-        <h3>ตารางงานวันนี้ <small>{jobs ? `${jobs.length} รายการ` : ''}</small></h3>
+        <div className="sched-top">
+          <h3>ตารางงาน <small>{day ? dayLabel(day) : ''}{jobs ? ` · ${jobs.length} รายการ` : ''}</small></h3>
+          <div className="day-pick">
+            <button type="button" className="btn-sm" onClick={() => setDay((d) => shiftDay(d || today, -1))} aria-label="วันก่อนหน้า">‹</button>
+            <input type="date" className="sel" value={day} onChange={(e) => setDay(e.target.value)} aria-label="เลือกวันที่" />
+            <button type="button" className="btn-sm" onClick={() => setDay((d) => shiftDay(d || today, 1))} aria-label="วันถัดไป">›</button>
+            {day !== today && <button type="button" className="btn-sm ghost" onClick={() => setDay(today)}>วันนี้</button>}
+            {jobs && jobs.length > 0 && <button type="button" className="btn-sm ghost" onClick={exportPdf} disabled={pdfBusy}>{pdfBusy ? 'กำลังสร้าง…' : '📄 วัตถุดิบ PDF'}</button>}
+          </div>
+        </div>
         {jobsErr && <div className="msg err" role="alert">{jobsErr}</div>}
-        {jobs && jobs.length === 0 && <div className="sched-empty">วันนี้ยังไม่มีตารางงาน</div>}
+        {jobs && jobs.length === 0 && <div className="sched-empty">{day === today ? 'วันนี้ยังไม่มีตารางงาน' : 'ไม่มีตารางงานในวันที่เลือก'}</div>}
         {jobs && groups.map((p) => {
           const list = rowsOf(p);
           return (
@@ -130,11 +170,12 @@ export default function Home({ version, can }) {
                 <span>{list.length} งาน · {qty(list.reduce((a, j) => a + Number(j.queue || 0), 0))} คิว{list.some((j) => j.queue_note) ? ` · รอคิว ${list.filter((j) => j.queue_note).length} งาน` : ''}</span>
               </div>
               {list.length > 0 && (
-                <Table head={['วันที่', 'เวลา', 'หน้างาน', 'ลูกค้า', 'Strength', 'คิว', 'ประเภทงาน', 'ประเภทรถ', 'โยกงาน']}
-                  foot={[`รวม ${list.length} งาน`, '', '', '', <StrengthSummary list={list} cement={cement} />, qty(list.reduce((a, j) => a + Number(j.queue || 0), 0)), '', '', '']}>
-                  {list.map((j) => <JobRow key={j.id} j={j} canMove={canMove} onMove={moveJob} />)}
+                <Table head={HEAD}
+                  foot={[`รวม ${list.length} งาน`, '', '', '', '', '', '', '', '', '', qty(list.reduce((a, j) => a + Number(j.queue || 0), 0)), '', money(list.reduce((a, j) => a + Number(j.transport || 0), 0)), money(list.reduce((a, j) => a + Number(j.overtime || 0), 0)), money(list.reduce((a, j) => a + Number(j.total || 0), 0)), '', '', '', '', '']}>
+                  {list.map((j, i) => <JobRow key={j.id} j={j} no={i + 1} canMove={canMove} onMove={moveJob} />)}
                 </Table>
               )}
+              {list.length > 0 && <div className="cement-box"><StrengthSummary list={list} cement={cement} /></div>}
             </div>
           );
         })}

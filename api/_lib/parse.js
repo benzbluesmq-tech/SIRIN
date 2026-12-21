@@ -161,7 +161,8 @@ export function parseSalesRows(rows) {
     const waiting = qtyText.includes('รอ');
     const qty = waiting ? (lead(qtyText) ?? 0) : num(r[10]);
     const site = String(r[2] ?? '').trim();
-    if (!seq || !site || qty == null || (!waiting && qty <= 0)) continue;
+    // ไม่ทิ้งงาน: มีลำดับ + (หน้างานหรือชื่อลูกค้า) ก็เก็บ แม้ช่องจำนวนจะว่าง
+    if (!seq || (!site && !String(r[7] ?? '').trim()) || qty == null || (!waiting && qty <= 0)) continue;
     const price = lead(r[11]);
     const transport = lead(r[12]) || 0;
     const overtime = lead(r[13]) || 0;
@@ -175,16 +176,20 @@ export function parseSalesRows(rows) {
       site,
       job_type: String(r[3] ?? '').trim() || null,
       pay_type: String(r[4] ?? '').trim() || null,
+      pay_method: String(r[5] ?? '').trim() || null,
       pay_status: String(r[6] ?? '').trim() || null,
       customer: String(r[7] ?? '').replace(/\s+/g, ' ').trim() || null,
+      phone: String(r[8] ?? '').replace(/\s+/g, ' ').trim() || null,
       strength: String(r[9] ?? '').trim() || null,
       queue: qty,
       queue_note: waiting ? qtyText : null,
       price,
+      price_text: String(r[11] ?? '').trim() || null,
       transport,
       overtime,
       total,
       truck_type: String(r[15] ?? '').trim() || null,
+      note: String(r[16] ?? '').replace(/\s+/g, ' ').trim() || null,
       salesperson: cleanName(r[17]) || null,
       drivers: String(r[18] ?? '').replace(/\s+/g, ' ').trim() || null
     });
