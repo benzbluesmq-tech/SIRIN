@@ -16,7 +16,7 @@ const t = (v) => (v == null || v === '' ? '—' : v);
 const money = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 const shiftDay = (s, n) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // ลำดับคอลัมน์ตามไฟล์ตารางงาน
-const HEAD = ['ลำดับ', 'เวลา', 'ที่อยู่หน้างาน', 'ประเภทงาน', 'สด/เครดิต', 'การจ่าย', 'การชำระ', 'ชื่อลูกค้า', 'เบอร์ติดต่อ', 'Strength', 'จำนวน', 'ราคา/คิว', 'ค่าขนส่ง', 'ค่าเกินเวลา', 'ยอดรวม', 'ประเภทรถ', 'หมายเหตุ', 'พนักงานขาย', 'คนขับ', 'โยกงาน'];
+const HEAD = ['ลำดับ', 'เวลา', 'ที่อยู่หน้างาน', 'ประเภทงาน', 'ชื่อลูกค้า', 'เบอร์ติดต่อ', 'Strength', 'จำนวน', 'ประเภทรถ', 'หมายเหตุ', 'พนักงานขาย', 'โยกงาน'];
 
 // สรุปการใช้วัตถุดิบ (คอนกรีตตาม Strength): คิวรวมของแต่ละเกรด
 // เลขกำลังอัดนำหน้า เช่น "240ลดหิน20%" -> 240, "280 ทั่วไป" -> 280
@@ -66,21 +66,13 @@ function JobRow({ j, no, canMove, onMove }) {
       <td>{t(j.time)}</td>
       <td className="wrap">{t(j.site)}</td>
       <td>{t(j.job_type)}</td>
-      <td>{t(j.pay_type)}</td>
-      <td>{t(j.pay_method)}</td>
-      <td>{t(j.pay_status)}</td>
       <td className="wrap">{t(j.customer)}</td>
       <td>{t(j.phone)}</td>
       <td>{t(j.strength)}</td>
       <td>{j.queue_note ? <span className="q-wait" title={j.queue_note}>{j.queue ? `${qty(j.queue)} ` : ''}รอ</span> : qty(j.queue)}</td>
-      <td>{j.price_text || (j.price != null ? money(j.price) : '—')}</td>
-      <td>{money(j.transport)}</td>
-      <td>{money(j.overtime)}</td>
-      <td>{money(j.total)}</td>
       <td>{truckOnly(j.truck_type)}</td>
       <td className="wrap">{t(j.note)}</td>
       <td>{t(j.salesperson)}</td>
-      <td>{t(j.drivers)}</td>
       <td>
         {canMove && others.length > 0 && (
           <span className="job-move">
@@ -156,7 +148,13 @@ export default function Home({ version, can }) {
             <input type="date" className="sel" value={day} onChange={(e) => setDay(e.target.value)} aria-label="เลือกวันที่" />
             <button type="button" className="btn-sm" onClick={() => setDay((d) => shiftDay(d || today, 1))} aria-label="วันถัดไป">›</button>
             {day !== today && <button type="button" className="btn-sm ghost" onClick={() => setDay(today)}>วันนี้</button>}
-            {jobs && jobs.length > 0 && <button type="button" className="btn-sm ghost" onClick={exportPdf} disabled={pdfBusy}>{pdfBusy ? 'กำลังสร้าง…' : '📄 วัตถุดิบ PDF'}</button>}
+            {jobs && jobs.length > 0 && (
+              <button type="button" className="pdf-btn" onClick={exportPdf} disabled={pdfBusy} title="ส่งออกวัตถุดิบที่ต้องใช้ของวันนี้เป็น PDF">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+                <span>{pdfBusy ? 'กำลังสร้าง…' : 'ส่งออกวัตถุดิบ'}</span>
+                <em>PDF</em>
+              </button>
+            )}
           </div>
         </div>
         {jobsErr && <div className="msg err" role="alert">{jobsErr}</div>}
@@ -171,7 +169,7 @@ export default function Home({ version, can }) {
               </div>
               {list.length > 0 && (
                 <Table head={HEAD}
-                  foot={[`รวม ${list.length} งาน`, '', '', '', '', '', '', '', '', '', qty(list.reduce((a, j) => a + Number(j.queue || 0), 0)), '', money(list.reduce((a, j) => a + Number(j.transport || 0), 0)), money(list.reduce((a, j) => a + Number(j.overtime || 0), 0)), money(list.reduce((a, j) => a + Number(j.total || 0), 0)), '', '', '', '', '']}>
+                  foot={[`รวม ${list.length} งาน`, '', '', '', '', '', '', qty(list.reduce((a, j) => a + Number(j.queue || 0), 0)), '', '', '', '']}>
                   {list.map((j, i) => <JobRow key={j.id} j={j} no={i + 1} canMove={canMove} onMove={moveJob} />)}
                 </Table>
               )}

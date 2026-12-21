@@ -271,3 +271,9 @@ tr.row-sel td:first-child{border-radius:12px 0 0 12px}tr.row-sel td:last-child{b
 /* สรุปซีเมนต์ใต้ตารางของแต่ละแพล้น (ไม่ให้คอลัมน์ Str. กว้างเกิน) */
 .cement-box{margin-top:8px;padding:10px 14px;border-radius:14px;background:#EEF0FB;color:#262C5E;font-size:14px}
 .cement-box .str-sum{flex-direction:row;flex-wrap:wrap;gap:4px 16px;white-space:normal}
+/* ปุ่มส่งออก PDF วัตถุดิบ */
+.pdf-btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 6px 0 14px;margin-left:6px;border:0;border-radius:999px;background:linear-gradient(135deg,#FF7A59,#E8453C);color:#fff;font:inherit;font-weight:600;font-size:14px;cursor:pointer;box-shadow:0 6px 16px #e8453c40;transition:transform .12s,box-shadow .12s}
+.pdf-btn:hover{transform:translateY(-1px);box-shadow:0 10px 22px #e8453c55}
+.pdf-btn:active{transform:scale(.97)}
+.pdf-btn:disabled{opacity:.7;cursor:default;transform:none}
+.pdf-btn em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.5px;background:#fff;color:#E8453C;border-radius:999px;padding:3px 8px}
