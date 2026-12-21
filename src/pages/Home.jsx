@@ -12,6 +12,8 @@ const qty = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigit
 // ประเภทรถ: ตัดจำนวนราง ออก เหลือแค่ประเภท (เช่น "10 ลอ 2 ราง" -> "10 ลอ")
 const truckOnly = (v) => String(v || '').replace(/\d+\s*ราง/g, '').replace(/\s+/g, ' ').trim() || '—';
 const dayLabel = (s) => new Date(`${s}T00:00:00`).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+// แถวสรุปท้ายตารางในชีท (จำนวนรถ / จำนวนคนขับ) ที่หลุดมาจากไฟล์เก่า
+const isSummaryRow = (j) => !j.site && /ล[้]?อ\s*:|^คนขับ\s*\d+\s*คน/.test(String(j.customer || '').trim());
 const t = (v) => (v == null || v === '' ? '—' : v);
 const money = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 const shiftDay = (s, n) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -118,7 +120,7 @@ export default function Home({ version, can }) {
     setJobsErr('');
     if (!day) return () => { live = false; };
     fetchSalesRange(day, day)
-      .then((rows) => { if (live) setJobs([...rows].sort((a, b) => (a.seq || 0) - (b.seq || 0))); })
+      .then((rows) => { if (live) setJobs(rows.filter((j) => !isSummaryRow(j)).sort((a, b) => (a.seq || 0) - (b.seq || 0))); })
       .catch((x) => { if (live) { setJobs([]); setJobsErr(x.message || 'โหลดตารางงานไม่สำเร็จ'); } });
     return () => { live = false; };
   }, [day, version, reload]);

@@ -161,6 +161,8 @@ export function parseSalesRows(rows) {
     const waiting = qtyText.includes('รอ');
     const qty = waiting ? (lead(qtyText) ?? 0) : num(r[10]);
     const site = String(r[2] ?? '').trim();
+    // แถวสรุปท้ายตาราง ("6 ล้อ : 4.5.12 / 10 ล้อ : ..." / "คนขับ 6 คน") ไม่ใช่งาน
+    if (!site && (/ล[้]?อ\s*:/.test(String(r[7] ?? '')) || /^คนขับ\s*\d+\s*คน/.test(String(r[7] ?? '').trim()))) continue;
     // ไม่ทิ้งงาน: มีลำดับ + (หน้างานหรือชื่อลูกค้า) ก็เก็บ แม้ช่องจำนวนจะว่าง
     if (!seq || (!site && !String(r[7] ?? '').trim()) || qty == null || (!waiting && qty <= 0)) continue;
     const price = lead(r[11]);
