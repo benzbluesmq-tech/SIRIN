@@ -38,9 +38,10 @@ export async function syncSource(sb, source) {
     if (same?.length) await sb.from('sources').delete().in('id', same.map((s) => s.id));
 
     const table = TABLE[kind];
+    const moved = kind === 'sales' ? await applyJobMoves(sb, rows) : rows;
     for (const t of Object.values(TABLE)) await sb.from(t).delete().eq('source_id', source.id);
-    for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500).map((t) => ({ ...t, source_id: source.id }));
+    for (let i = 0; i < moved.length; i += 500) {
+      const chunk = moved.slice(i, i + 500).map((t) => ({ ...t, source_id: source.id }));
       const { error } = await sb.from(table).insert(chunk);
       if (error) throw new Error(error.message);
     }
@@ -54,6 +55,21 @@ export async function syncSource(sb, source) {
     await sb.from('sources').update(row).eq('id', source.id);
     return { id: source.id, ...row };
   }
+}
+
+// การโยกงานระหว่างแพล้น: จำแพล้นเดิมจากไฟล์ (orig_plant) แล้วใช้ job_moves ตั้งแพล้นใหม่ทุกครั้งที่ซิงก์
+// ยังไม่ได้รัน migration-job-moves.sql = ไม่โยก (ซิงก์ได้ตามปกติ)
+export async function applyJobMoves(sb, rows) {
+  const { data: moves, error } = await sb.from('job_moves').select('date, orig_plant, seq, plant');
+  const map = new Map();
+  if (!error) for (const m of moves || []) map.set(`${m.date}|${m.orig_plant}|${m.seq}`, m.plant);
+  // คอลัมน์ orig_plant มาพร้อม migration: ถ้ายังไม่รันจะไม่ส่งคอลัมน์นี้ไป
+  if (error) return rows;
+  return rows.map((t) => ({
+    ...t,
+    orig_plant: t.plant,
+    plant: map.get(`${t.date}|${t.plant}|${t.seq}`) ?? t.plant
+  }));
 }
 
 // เก็บสูงสุด 30 ไฟล์ (รวมทุกชนิด) — เกินแล้วลบไฟล์เดือนเก่าที่สุดก่อน

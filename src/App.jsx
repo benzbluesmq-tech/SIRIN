@@ -9,6 +9,7 @@ import Sales from './pages/Sales.jsx';
 import Concrete from './pages/Concrete.jsx';
 import EmpConcrete from './pages/EmpConcrete.jsx';
 import Home from './pages/Home.jsx';
+import Mix from './pages/Mix.jsx';
 import { STATE, OVERALL } from './pages/Status.jsx';
 import Login from './pages/Login.jsx';
 import Users, { Account } from './pages/Users.jsx';
@@ -25,6 +26,7 @@ const PAGES = [
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
   { id: 'concrete', label: 'คอนกรีต', color: '#3A8FD8', icon: '🧱', C: Concrete, parent: 'leave', perm: 'leave' },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#4F5FD8', icon: '💵', C: Pay },
+  { id: 'mix', label: 'สูตรผสม', color: '#3A8FD8', icon: '🧪', C: Mix, master: true },
   { id: 'emp', label: 'พนักงาน', color: '#3A46B5', icon: '👥', C: Employees },
   { id: 'emp_concrete', label: 'คอนกรีต', color: '#3A46B5', icon: '🧱', C: EmpConcrete, parent: 'emp', perm: 'emp' },
   { id: 'reports', label: 'รายงานประจำวัน', color: '#3A8FD8', icon: '📄', C: Reports },

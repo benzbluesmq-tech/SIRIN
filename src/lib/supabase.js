@@ -120,6 +120,20 @@ export async function removeTransfer(id) {
   if (error) throw new Error(error.message);
 }
 
+// โยกงานไปแพล้นอื่น: ปรับแถวงานในตาราง sales + จำการโยกใน job_moves (ซิงก์ครั้งถัดไปยังคงไว้)
+// ยังไม่ได้รัน migration-job-moves.sql = แจ้งให้รันก่อน
+export async function moveJobPlant(job, toPlant) {
+  const orig = job.orig_plant ?? job.plant;
+  const msg = (error) => (error.code === '42P01' || error.code === '42703' || /job_moves|orig_plant/.test(error.message)
+    ? 'ยังไม่ได้รันการตั้งค่าโยกงาน (รัน migration-job-moves.sql)' : error.message);
+  const { error: e1 } = toPlant === orig
+    ? await sb.from('job_moves').delete().eq('date', job.date).eq('orig_plant', orig).eq('seq', job.seq)
+    : await sb.from('job_moves').upsert({ date: job.date, orig_plant: orig, seq: job.seq, plant: toPlant }, { onConflict: 'date,orig_plant,seq' });
+  if (e1) throw new Error(msg(e1));
+  const { error: e2 } = await sb.from('sales').update({ plant: toPlant }).eq('id', job.id);
+  if (e2) throw new Error(msg(e2));
+}
+
 // fetch ไปที่ /api/* พร้อม token ของผู้ใช้ที่ล็อกอินอยู่
 export async function authFetch(url, opts = {}) {
   const { data } = DEMO ? { data: {} } : await sb.auth.getSession();
@@ -163,4 +177,39 @@ export async function saveTarget(year, queue, amount) {
   const cur = await fetchTarget(year);
   const { error } = cur ? await sb.from('targets').update(row).eq('year', year) : await sb.from('targets').insert(row);
   if (error) throw new Error(error.message);
+}
+
+// ---------- สูตรผสม (ตาราง mix_formulas) · ยังไม่ได้รัน migration-mix.sql = แจ้งให้รันก่อน ----------
+let demoMixes = [];
+const mixMsg = (error) => (error.code === '42P01' || /mix_formulas/.test(error.message)
+  ? 'ยังไม่ได้สร้างตารางสูตรผสม (รัน migration-mix.sql)' : error.message);
+export async function fetchMixes() {
+  if (DEMO) return [...demoMixes].sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  const { data, error } = await sb.from('mix_formulas').select('*').order('name');
+  if (error) throw new Error(mixMsg(error));
+  return data;
+}
+export async function saveMix(row) {
+  const payload = {
+    name: row.name, description: row.description || null, product_code: row.product_code || null, slump: row.slump || null,
+    age_days: row.age_days === '' ? null : Number(row.age_days), cube_ksc: row.cube_ksc === '' ? null : Number(row.cube_ksc),
+    cylinder_ksc: row.cylinder_ksc || null, materials: row.materials, mixer: row.mixer, updated_at: new Date().toISOString()
+  };
+  if (DEMO) {
+    if (row.id) { Object.assign(demoMixes.find((m) => m.id === row.id), payload); return row; }
+    const created = { ...payload, id: Date.now() };
+    demoMixes.push(created);
+    return created;
+  }
+  const q = row.id
+    ? sb.from('mix_formulas').update(payload).eq('id', row.id).select().single()
+    : sb.from('mix_formulas').insert(payload).select().single();
+  const { data, error } = await q;
+  if (error) throw new Error(mixMsg(error));
+  return data;
+}
+export async function deleteMix(id) {
+  if (DEMO) { demoMixes = demoMixes.filter((m) => m.id !== id); return; }
+  const { error } = await sb.from('mix_formulas').delete().eq('id', id);
+  if (error) throw new Error(mixMsg(error));
 }
