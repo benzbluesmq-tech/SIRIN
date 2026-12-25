@@ -14,6 +14,7 @@ const truckOnly = (v) => String(v || '').replace(/\d+\s*ราง/g, '').replace
 const dayLabel = (s) => new Date(`${s}T00:00:00`).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 // แถวสรุปท้ายตารางในชีท (จำนวนรถ / จำนวนคนขับ) ที่หลุดมาจากไฟล์เก่า
 const isSummaryRow = (j) => !j.site && /ล[้]?อ\s*:|^คนขับ\s*\d+\s*คน/.test(String(j.customer || '').trim());
+const shortLabel = (s) => new Date(`${s}T00:00:00`).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
 const t = (v) => (v == null || v === '' ? '—' : v);
 const money = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 const shiftDay = (s, n) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -106,13 +107,28 @@ export default function Home({ version, can }) {
   useEffect(() => { fetchMixes().then(setMixes).catch(() => setMixes([])); }, [version]);
   const cement = cementByStrength(mixes);
   const [pdfBusy, setPdfBusy] = useState(false);
+  // ส่งออก PDF วัตถุดิบ: เลือกช่วง ตั้งแต่วันที่ – ถึงวันที่
+  const [expOpen, setExpOpen] = useState(false);
+  const [expFrom, setExpFrom] = useState(day);
+  const [expTo, setExpTo] = useState(day);
+  const [expErr, setExpErr] = useState('');
+  const openExport = () => { setExpFrom(day); setExpTo(day); setExpErr(''); setExpOpen((o) => !o); };
   const exportPdf = async () => {
-    setPdfBusy(true); setJobsErr('');
+    if (!expFrom || !expTo) { setExpErr('กรุณาเลือกวันที่ให้ครบ'); return; }
+    const [from, to] = expFrom <= expTo ? [expFrom, expTo] : [expTo, expFrom];
+    setPdfBusy(true); setExpErr('');
     try {
-      const sections = groups.map((p) => ({ title: `แพล้น ${p}`, jobs: rowsOf(p) })).filter((x) => x.jobs.length);
-      const bytes = await buildMaterialsPdf({ dateText: dayLabel(day), sections, mixMap: mixByStrength(mixes) });
-      downloadPdf(bytes, `วัตถุดิบ ${day}.pdf`);
-    } catch (x) { setJobsErr(`สร้าง PDF ไม่สำเร็จ: ${x.message}`); }
+      const rows = (await fetchSalesRange(from, to)).filter((j) => !isSummaryRow(j));
+      if (!rows.length) { setExpErr('ไม่มีตารางงานในช่วงวันที่เลือก'); return; }
+      const plants = [...new Set([...PLANTS, ...rows.map((j) => j.plant)])].filter((p) => rows.some((j) => j.plant === p));
+      const sections = plants.map((p) => ({ title: `แพล้น ${p}`, jobs: rows.filter((j) => j.plant === p) }));
+      const dates = [...new Set(rows.map((j) => j.date))].sort();
+      const daily = dates.map((d) => ({ label: shortLabel(d), cells: plants.map((p) => rows.filter((j) => j.date === d && j.plant === p).reduce((a, j) => a + Number(j.queue || 0), 0)) }));
+      const dateText = from === to ? dayLabel(from) : `ตั้งแต่ ${dayLabel(from)} ถึง ${dayLabel(to)}`;
+      const bytes = await buildMaterialsPdf({ dateText, sections, mixMap: mixByStrength(mixes), daily: from === to ? null : { plants, rows: daily } });
+      downloadPdf(bytes, from === to ? `วัตถุดิบ ${from}.pdf` : `วัตถุดิบ ${from} ถึง ${to}.pdf`);
+      setExpOpen(false);
+    } catch (x) { setExpErr(`สร้าง PDF ไม่สำเร็จ: ${x.message}`); }
     finally { setPdfBusy(false); }
   };
   useEffect(() => {
@@ -150,15 +166,33 @@ export default function Home({ version, can }) {
             <input type="date" className="sel" value={day} onChange={(e) => setDay(e.target.value)} aria-label="เลือกวันที่" />
             <button type="button" className="btn-sm" onClick={() => setDay((d) => shiftDay(d || today, 1))} aria-label="วันถัดไป">›</button>
             {day !== today && <button type="button" className="btn-sm ghost" onClick={() => setDay(today)}>วันนี้</button>}
-            {jobs && jobs.length > 0 && (
-              <button type="button" className="pdf-btn" onClick={exportPdf} disabled={pdfBusy} title="ส่งออกวัตถุดิบที่ต้องใช้ของวันนี้เป็น PDF">
+            {(
+              <button type="button" className="pdf-btn" onClick={openExport} aria-expanded={expOpen} title="ส่งออกวัตถุดิบที่ต้องใช้เป็น PDF">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
-                <span>{pdfBusy ? 'กำลังสร้าง…' : 'ส่งออกวัตถุดิบ'}</span>
+                <span>ส่งออกวัตถุดิบ</span>
                 <em>PDF</em>
               </button>
             )}
           </div>
         </div>
+        {expOpen && (
+          <div className="exp-panel" role="dialog" aria-label="ส่งออกวัตถุดิบ PDF">
+            <label className="field">ตั้งแต่วันที่<input type="date" className="sel" value={expFrom} onChange={(e) => setExpFrom(e.target.value)} /></label>
+            <label className="field">ถึงวันที่<input type="date" className="sel" value={expTo} onChange={(e) => setExpTo(e.target.value)} /></label>
+            <div className="exp-quick">
+              <button type="button" className="btn-sm ghost" onClick={() => { setExpFrom(day); setExpTo(day); }}>วันที่เลือก</button>
+              <button type="button" className="btn-sm ghost" onClick={() => { setExpFrom(shiftDay(today, -6)); setExpTo(today); }}>7 วันล่าสุด</button>
+              <button type="button" className="btn-sm ghost" onClick={() => { setExpFrom(`${today.slice(0, 8)}01`); setExpTo(today); }}>เดือนนี้</button>
+            </div>
+            <div className="exp-actions">
+              <button type="button" className="pdf-btn" onClick={exportPdf} disabled={pdfBusy}>
+                <span>{pdfBusy ? 'กำลังสร้าง…' : 'ส่งออก PDF'}</span>
+              </button>
+              <button type="button" className="btn-sm ghost" onClick={() => setExpOpen(false)} disabled={pdfBusy}>ยกเลิก</button>
+            </div>
+            {expErr && <div className="msg err" role="alert">{expErr}</div>}
+          </div>
+        )}
         {jobsErr && <div className="msg err" role="alert">{jobsErr}</div>}
         {jobs && jobs.length === 0 && <div className="sched-empty">{day === today ? 'วันนี้ยังไม่มีตารางงาน' : 'ไม่มีตารางงานในวันที่เลือก'}</div>}
         {jobs && groups.map((p) => {

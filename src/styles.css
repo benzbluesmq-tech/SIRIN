@@ -277,3 +277,10 @@ tr.row-sel td:first-child{border-radius:12px 0 0 12px}tr.row-sel td:last-child{b
 .pdf-btn:active{transform:scale(.97)}
 .pdf-btn:disabled{opacity:.7;cursor:default;transform:none}
 .pdf-btn em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.5px;background:#fff;color:#E8453C;border-radius:999px;padding:3px 8px}
+/* แผงเลือกช่วงวันที่ส่งออก */
+.exp-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 14px;align-items:end;margin:8px 0 12px;padding:14px 16px;border-radius:18px;background:#fff;border:1px solid #e3e7fb;box-shadow:0 10px 30px #1b1f4a1a}
+.exp-panel .exp-quick,.exp-panel .exp-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.exp-panel .exp-actions{grid-column:1/-1}
+.exp-panel .exp-actions .pdf-btn{margin-left:0;padding:0 18px}
+.exp-panel .btn-sm.ghost{height:34px;padding:0 12px;border-radius:999px;background:#fff;color:#4F5FD8;border:1.5px solid #c7cef7;font:inherit;font-size:13px;cursor:pointer}
+.exp-panel .msg{grid-column:1/-1}
