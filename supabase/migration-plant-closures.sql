@@ -13,6 +13,8 @@ create policy app_all on plant_closures for all to authenticated using (true) wi
 revoke all on plant_closures from anon;
 grant select, insert, update, delete on plant_closures to authenticated;
 grant usage, select on sequence plant_closures_id_seq to authenticated;
+grant select, insert, update, delete on plant_closures to service_role;
+grant usage, select on sequence plant_closures_id_seq to service_role;
 
 -- ย้ายข้อมูลปิดแพล้นเดิมจากตารางลามาไว้ตารางใหม่ แล้วลบออกจากตารางลา
 insert into plant_closures (employee_id, date)
