@@ -1,5 +1,5 @@
 // ค่าคอมมิชชั่นพนักงานขาย: คิวรวมทั้งเดือนไม่เกินเกณฑ์ = 0, ส่วนที่เกินจ่ายคิวละ rate
-import { daysInMonth } from './pay.js';
+import { workDaysToDate, todayBkk } from './pay.js';
 
 export const DEFAULT_THRESHOLD = 800;
 export const DEFAULT_RATE = 10;
@@ -12,11 +12,11 @@ export function commission(queue, emp) {
 }
 
 // ค่าแรงพนักงานขาย (แยกจากคนขับ): เงินเดือน หรือ ค่าแรงรายวัน × (วันในเดือน − วันลา)
-export function salesWage({ month, emp, leaves }) {
+export function salesWage({ month, emp, leaves, asOf = todayBkk() }) {
   const leaveDays = leaves.reduce((s, l) => s + Number(l.days), 0);
   if (!emp) return { base: 0, leaveDays, workDays: null, monthly: false, social: 0 };
   const monthly = emp.monthly_wage != null && emp.monthly_wage !== '';
-  const workDays = daysInMonth(month) - leaveDays;
+  const workDays = workDaysToDate(month, leaveDays, asOf);
   const base = monthly ? Number(emp.monthly_wage) : workDays * Number(emp.daily_wage ?? 0);
   return { base, leaveDays, workDays, monthly, social: Number(emp.social_security ?? 600) };
 }

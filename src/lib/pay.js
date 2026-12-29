@@ -14,6 +14,16 @@ export const daysInMonth = (month) => {
   return new Date(y, m, 0).getDate();
 };
 
+// วันที่วันนี้ตามเวลาไทย (YYYY-MM-DD)
+export const todayBkk = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+// วันทำงานตามปฏิทิน นับถึงวันที่ดึงข้อมูล (asOf) แล้วหักวันลา/ปิดแพล้นทั้งเดือน (รวมที่บันทึกล่วงหน้า)
+export function workDaysToDate(month, leaveDays, asOf = todayBkk()) {
+  const last = daysInMonth(month);
+  const elapsed = asOf < `${month}-01` ? 0 : asOf > `${month}-${String(last).padStart(2, '0')}` ? last : Number(asOf.slice(8, 10));
+  return Math.max(0, elapsed - leaveDays);
+}
+
 // ค่าเที่ยวต่อ 1 เที่ยว ตามเรทของพนักงาน
 export function tripFee(queue, emp) {
   const rate = Number(emp?.trip_rate ?? 90);
@@ -31,7 +41,7 @@ export const inPeriod = (date, p) => {
 };
 
 // trips: ของคนขับคนนี้ในเดือนนี้, leaves: วันลาของคนนี้ในเดือนนี้
-export function calcPay({ month, periodId, emp, trips, leaves }) {
+export function calcPay({ month, periodId, emp, trips, leaves, asOf = todayBkk() }) {
   const period = PERIODS.find((p) => p.id === periodId);
   const list = trips.filter((t) => inPeriod(t.date, period));
   const byDate = {};
@@ -54,7 +64,7 @@ export function calcPay({ month, periodId, emp, trips, leaves }) {
   const leaveDays = leaves.reduce((s, l) => s + Number(l.days), 0);
   const halfRuns = rows.filter((r) => r.halfLeave).length;
   const isLast = periodId === 3;
-  const workDays = daysInMonth(month) - leaveDays;
+  const workDays = workDaysToDate(month, leaveDays, asOf);
   const wage = isLast ? workDays * Number(emp?.daily_wage ?? 400) : 0;
   const social = isLast ? Number(emp?.social_security ?? 600) : 0;
   return {
@@ -77,7 +87,7 @@ export function countTrucks(str) {
 // transfers: รายการโยกค่าโหลด (load_transfers) ของเดือนนี้ · employees: ใช้แสดงชื่อ
 // แถว = 1 วัน (ค่าโหลดของตัวเอง) หรือ วันที่รับโยกมาจากคนอื่น
 // leave = วันนั้นลา (ยังไม่โยก) → ให้หน้าเว็บไฮไลต์ไว้แก้
-export function calcLoadPay({ month, periodId, emp, sales, leaves, transfers = [], employees = [] }) {
+export function calcLoadPay({ month, periodId, emp, sales, leaves, transfers = [], employees = [], asOf = todayBkk() }) {
   const period = PERIODS.find((p) => p.id === periodId);
   const rate = Number(emp?.trip_rate ?? 10);
   const nick = (id) => employees.find((e) => e.id === id)?.nickname || '—';
@@ -121,7 +131,7 @@ export function calcLoadPay({ month, periodId, emp, sales, leaves, transfers = [
   const tax = Math.round(fee * TAX_RATE * 100) / 100;
   const leaveDays = leaves.reduce((a, l) => a + Number(l.days), 0);
   const isLast = periodId === 3;
-  const workDays = daysInMonth(month) - leaveDays;
+  const workDays = workDaysToDate(month, leaveDays, asOf);
   const salaried = isSalaried(emp);
   const wage = !isLast ? 0 : salaried ? Number(emp.monthly_wage) : workDays * Number(emp?.daily_wage ?? 0);
   const social = isLast ? Number(emp?.social_security ?? 600) : 0;

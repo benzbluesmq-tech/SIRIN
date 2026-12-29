@@ -2,6 +2,7 @@
 import { db } from './_lib/sync.js';
 import { fillTemplate } from './_lib/export.js';
 import { buildPayroll } from '../src/lib/payroll.js';
+import { todayBkk } from '../src/lib/pay.js';
 import { requireUser, logEvent } from './_lib/auth.js';
 
 // ไฟล์แบบฟอร์ม (Sir in_Data.xlsx) — ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้"
@@ -49,7 +50,9 @@ export default async function handler(req, res) {
     if (!t.ok || (t.headers.get('content-type') || '').includes('text/html')) {
       throw new Error('เปิดไฟล์แบบฟอร์มไม่ได้ — ตั้งแชร์ไฟล์ Sir in_Data.xlsx เป็น "ทุกคนที่มีลิงก์ดูได้"');
     }
-    const payroll = buildPayroll({ month, periodId, employees, trips, leaves, sales, transfers });
+    // วันทำงานนับถึงวันที่ดึงข้อมูล (ค่าเริ่มต้น = วันนี้)
+    const asOf = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.asOf || '')) ? String(req.query.asOf) : todayBkk();
+    const payroll = buildPayroll({ month, periodId, employees, trips, leaves, sales, transfers, asOf });
     const out = await fillTemplate(Buffer.from(await t.arrayBuffer()), { month, periodId, ...payroll });
 
     const name = `ค่าจ้าง_${month}_งวด${periodId}.xlsx`;
