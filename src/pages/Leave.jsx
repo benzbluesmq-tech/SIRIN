@@ -14,11 +14,10 @@ const dayList = (from, to) => {
   while (d <= end && out.length < 400) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
   return out;
 };
-const REASONS = ['ลากิจ', 'ลาป่วย', 'ปิดแพล้น', 'อื่นๆ'];
+const REASONS = ['ลากิจ', 'ลาป่วย', 'อื่นๆ'];
 const REASON_STYLE = {
   'ลากิจ': { background: '#EEF0FB', color: '#262C5E' },
   'ลาป่วย': { background: '#FEE2E2', color: '#B91C1C' },
-  'ปิดแพล้น': { background: '#EEF0FB', color: '#454C7C' },
   'อื่นๆ': { background: '#EEF0FB', color: '#5A6290' }
 };
 // note เก็บเป็น "ลากิจ" หรือ "อื่นๆ: รายละเอียด"
@@ -104,8 +103,7 @@ export default function Leave({ employees, version, division, embedded }) {
   const full = shown.filter((l) => l.kind === 'full').length;
   const half = shown.filter((l) => l.kind === 'half').length;
   const total = shown.reduce((s, l) => s + Number(l.days), 0);
-  const canPdf = (l) => splitNote(l.note).reason !== 'ปิดแพล้น';
-  const pdfRows = shown.filter(canPdf);
+  const pdfRows = shown;
   const picked = pdfRows.filter((l) => pick.has(l.id));
   const toggle = (id) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const allOn = pdfRows.length > 0 && picked.length === pdfRows.length;
@@ -186,7 +184,7 @@ export default function Leave({ employees, version, division, embedded }) {
         foot={['', `รวม ${shown.length} รายการ`, `${new Set(shown.map((l) => l.employee_id)).size} คน`, '', '', `${shown.reduce((a, l) => a + Number(l.days), 0)} วัน`, '']}>
         {shown.map((l) => (
           <tr key={l.id}>
-            <td>{canPdf(l) ? <input type="checkbox" aria-label="เลือกส่งออกใบลา" checked={pick.has(l.id)} onChange={() => toggle(l.id)} /> : <span title="ปิดแพล้น ไม่ต้องทำใบลา" style={{ color: '#B6BCD8' }}>—</span>}</td>
+            <td><input type="checkbox" aria-label="เลือกส่งออกใบลา" checked={pick.has(l.id)} onChange={() => toggle(l.id)} /></td>
             <td style={{ whiteSpace: 'nowrap' }}>{dateLabel(l.date)}</td>
             <td>{empById[l.employee_id]?.nickname || '—'}</td>
             <td><span className="pill" style={l.kind === 'full' ? { background: '#D1FAE5', color: '#047857' } : { background: '#FEF3C7', color: '#B45309' }}>

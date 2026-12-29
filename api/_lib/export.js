@@ -31,6 +31,66 @@ function empFromLabel(label, employees) {
   return employees.find((e) => clean(e.full_name).replace(/^(นาย|นางสาว|นาง)/, '') === full) || null;
 }
 
+// สีตาราง: หัวตารางเข้ม · วันลาเหลือง · ปิดแพล้นม่วงอ่อน · ยอดสุทธิเขียว · ยอดหักแดง · แถวสลับสีอ่อน
+const PAL = { head: '3A46B5', sub: 'EEF2FF', zebra: 'F8FAFC', line: 'E2E8F0', ink: '1E2340',
+  leave: 'FEF3C7', leaveInk: 'B45309', closure: 'E0E7FF', closureInk: '3730A3',
+  net: 'D1FAE5', netInk: '065F46', deduct: 'FEE2E2', deductInk: 'B91C1C' };
+const solid = (hex) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + hex } });
+const thin = { style: 'thin', color: { argb: 'FF' + PAL.line } };
+const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
+const MONEY = ['tripFee', 'wage', 'gross', 'extra', 'tax', 'other', 'social', 'advance', 'totalDeduct', 'net'];
+const DEDUCT = ['tax', 'other', 'social', 'advance', 'totalDeduct'];
+const MONEY_FMT = '#,##0.00';
+
+// ใส่สี/เส้นขอบให้ค่าในเซลล์ โดยคงฟอนต์เดิม (เช่น ตัวหนาของชื่อ)
+const paint = (cell, { fill, color, bold, fmt, align, wrap } = {}) => {
+  cell.border = BORDER;
+  if (fill) cell.fill = solid(fill);
+  if (color || bold !== undefined) cell.font = { ...(cell.font || {}), ...(color ? { color: { argb: 'FF' + color } } : {}), ...(bold !== undefined ? { bold } : {}) };
+  if (fmt) cell.numFmt = fmt;
+  cell.alignment = { vertical: 'middle', horizontal: align || 'center', wrapText: !!wrap };
+};
+
+function styleHeader(ws, rows, lastCol) {
+  for (const r of rows.head) for (let c = 1; c <= lastCol; c++) {
+    const cell = ws.getRow(r).getCell(c);
+    if (cell.value == null || String(text(cell)).trim() === '') continue;
+    paint(cell, { fill: PAL.head, color: 'FFFFFF', bold: true, wrap: true });
+  }
+  for (let c = 1; c <= lastCol; c++) {
+    const cell = ws.getRow(rows.day).getCell(c);
+    if (cell.value == null || String(text(cell)).trim() === '') continue;
+    paint(cell, { fill: PAL.sub, color: PAL.ink, bold: true });
+  }
+}
+
+function styleRow(row, rowNo, lastCol, col, dayCols, nameCol) {
+  row.height = 22;
+  const zebra = rowNo % 2 === 0 ? PAL.zebra : null;
+  for (let c = 1; c <= lastCol; c++) {
+    const cell = row.getCell(c);
+    const v = cell.value;
+    const key = Object.keys(col).find((k) => col[k] === c);
+    if (c === nameCol || key === 'note') { paint(cell, { fill: zebra, color: PAL.ink, align: 'left', wrap: key === 'note' }); continue; }
+    if (dayCols.includes(c)) {
+      const s = typeof v === 'string' ? v : '';
+      if (s.startsWith('ปิด')) paint(cell, { fill: PAL.closure, color: PAL.closureInk, bold: true });
+      else if (s.includes('ลา')) paint(cell, { fill: PAL.leave, color: PAL.leaveInk, bold: true, wrap: true });
+      else paint(cell, { fill: zebra, color: PAL.ink, fmt: '#,##0' });
+      continue;
+    }
+    if (key === 'net') { paint(cell, { fill: PAL.net, color: PAL.netInk, bold: true, fmt: MONEY_FMT }); continue; }
+    if (key && DEDUCT.includes(key) && Number(v) > 0) { paint(cell, { fill: PAL.deduct, color: PAL.deductInk, bold: true, fmt: MONEY_FMT }); continue; }
+    if (key && MONEY.includes(key)) { paint(cell, { fill: zebra, color: PAL.ink, fmt: MONEY_FMT }); continue; }
+    paint(cell, { fill: zebra, color: PAL.ink });
+  }
+}
+
+function styleSection(row, lastCol) {
+  row.height = 24;
+  for (let c = 1; c <= lastCol; c++) paint(row.getCell(c), { fill: PAL.sub, color: PAL.head, bold: true, align: 'left' });
+}
+
 export async function fillTemplate(buf, { month, periodId, days, entries }) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
@@ -71,10 +131,13 @@ export async function fillTemplate(buf, { month, periodId, days, entries }) {
   }
   // แถวเลขวัน (1..10)
   const D = H + 1;
+  const lastCol = ws.columnCount;
+  const styleRows = { head: [H - 1, H], day: D };
   const dayCols = [];
   ws.getRow(D).eachCell({ includeEmpty: false }, (c, i) => { if (/^\d+$/.test(text(c).trim()) && (!col.workDays || i < col.workDays)) dayCols.push(i); });
   dayCols.sort((a, b) => a - b);
 
+  styleHeader(ws, styleRows, lastCol);
   // ชื่องวด + เลขวันตามงวด
   if (col.period) {
     const c = ws.getRow(H).getCell(col.period);
@@ -118,6 +181,7 @@ export async function fillTemplate(buf, { month, periodId, days, entries }) {
     put('totalDeduct', num(e.totalDeduct));
     put('net', num(e.net));
     if (col.note && e.note) row.getCell(col.note).value = e.note;
+    styleRow(row, rowNo, lastCol, col, dayCols, hdr.c);
   };
 
   // เติมตามรายชื่อที่มีอยู่ในแบบฟอร์ม (ไม่แก้ชื่อ/ลำดับเดิม)
@@ -125,7 +189,7 @@ export async function fillTemplate(buf, { month, periodId, days, entries }) {
   for (let r = D + 1; r <= ws.rowCount; r++) {
     const label = text(ws.getRow(r).getCell(hdr.c));
     if (!label.trim()) continue;
-    if (clean(label).includes('พนักงานทั่วไป')) { section = 'general'; continue; }
+    if (clean(label).includes('พนักงานทั่วไป')) { section = 'general'; styleSection(ws.getRow(r), lastCol); continue; }
     const emp = empFromLabel(label, employees);
     if (section === 'driver') lastDriverRow = r; else lastGeneralRow = r;
     if (emp && byId.has(emp.id)) { fillRow(r, byId.get(emp.id)); used.add(emp.id); }

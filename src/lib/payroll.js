@@ -14,7 +14,7 @@ export function periodDays(month, periodId) {
   return Array.from({ length: last - p.from + 1 }, (_, i) => p.from + i);
 }
 
-const leaveMark = (l) => (l.kind === 'half' ? 'ลา½' : 'ลา');
+const leaveMark = (l) => (l.closure ? 'ปิด' : l.kind === 'half' ? 'ลา½' : 'ลา');
 
 export function buildPayroll({ month, periodId, employees, trips, leaves, sales, transfers = [] }) {
   const days = periodDays(month, periodId);

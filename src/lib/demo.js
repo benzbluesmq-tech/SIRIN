@@ -70,6 +70,10 @@ const db = {
     { id: 5, employee_id: 24, date: '2026-11-24', kind: 'half', days: 0.5, note: 'ลาป่วย' },
     { id: 3, employee_id: 2, date: '2026-11-22', kind: 'half', days: 0.5, note: 'อื่นๆ: ไปธุระที่อำเภอ' }
   ],
+  plant_closures: [
+    { id: 1, employee_id: 9, date: '2026-11-18' },
+    { id: 2, employee_id: 24, date: '2026-11-25' }
+  ],
   sources: [
     { id: 12, kind: 'sales', link: 'https://docs.google.com/spreadsheets/d/17IveDD32e4BigyGuNw8UMnEXctrv2goeSyRLYc1M93k/edit', month: '2026-11', status: 'ok', trip_count: 0, last_synced: now, created_at: now },
     { id: 2, kind: 'trips', link: 'https://docs.google.com/spreadsheets/d/1dRo5xsxGUJO3L5qvj4F8qX3N7iBUNkKm2Of8qqGRB3U/edit', month: '2026-11', status: 'ok', trip_count: 0, last_synced: now, created_at: now },
@@ -100,7 +104,7 @@ class Q {
     const hit = (r) => this.f.every((fn) => fn(r));
     if (this.op === 'insert') {
       const list = (Array.isArray(this.row) ? this.row : [this.row]).map((r) => ({ id: nextId++, ...r }));
-      if (this.t === 'leaves' && list.some((n) => rows.some((r) => r.employee_id === n.employee_id && r.date === n.date))) {
+      if ((this.t === 'leaves' || this.t === 'plant_closures') && list.some((n) => rows.some((r) => r.employee_id === n.employee_id && r.date === n.date))) {
         return { data: null, error: { code: '23505', message: 'duplicate' } };
       }
       rows.push(...list);

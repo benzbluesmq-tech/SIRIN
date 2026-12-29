@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import YearTarget from './YearTarget.jsx';
-import { fetchSalesRange, fetchLeavesRange, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
+import { fetchSalesRange, fetchLeavesRangeWithClosures, matchEmployee, dateLabel, monthLabel, baht } from '../lib/supabase.js';
 import { commission, salesWage } from '../lib/commission.js';
 import { Banner, Select, Table, DateRange, useDateRange, fullMonthOf } from '../ui.jsx';
 import { staffIn, staffLabel } from '../lib/staff.js';
@@ -59,7 +59,7 @@ export default function Sales({ employees, month: lastMonth, version, can, me })
     if (!range.from || !range.to || range.from > range.to) return;
     let live = true;
     setLoading(true);
-    Promise.all([fetchSalesRange(range.from, range.to), fetchLeavesRange(range.from, range.to)])
+    Promise.all([fetchSalesRange(range.from, range.to), fetchLeavesRangeWithClosures(range.from, range.to)])
       .then(([s, l]) => { if (live) { setSales(s); setLeaves(l); } })
       .finally(() => live && setLoading(false));
     return () => { live = false; };

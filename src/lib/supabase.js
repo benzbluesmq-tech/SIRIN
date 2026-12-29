@@ -92,6 +92,22 @@ export async function fetchSalesRange(from, to) {
   return out;
 }
 
+// ปิดแพล้น (ตาราง plant_closures) — นับเป็นวันหยุดในการคิดค่าแรงเหมือนวันลา
+export async function fetchClosuresRange(from, to) {
+  const { data, error } = await sb.from('plant_closures').select('*').gte('date', from).lte('date', to).order('date');
+  if (error) throw error;
+  return data;
+}
+const closureAsLeave = (c) => ({ id: `pc-${c.id}`, employee_id: c.employee_id, date: c.date, kind: 'full', days: 1, note: 'ปิดแพล้น', closure: true });
+export async function fetchLeavesRangeWithClosures(from, to) {
+  const [lv, cl] = await Promise.all([fetchLeavesRange(from, to), fetchClosuresRange(from, to)]);
+  return [...lv, ...cl.map(closureAsLeave)];
+}
+export async function fetchLeavesWithClosures(month) {
+  const [from, to] = monthRange(month);
+  return fetchLeavesRangeWithClosures(from, to);
+}
+
 export async function fetchLeavesRange(from, to) {
   const { data, error } = await sb.from('leaves').select('*').gte('date', from).lte('date', to).order('date');
   if (error) throw error;

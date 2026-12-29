@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { sb, configured, runSync, timeLabel, DEMO, fetchStatus, fetchEmployees } from './lib/supabase.js';
 import Drivers from './pages/Drivers.jsx';
 import Leave from './pages/Leave.jsx';
+import PlantClosure from './pages/PlantClosure.jsx';
 import Pay from './pages/Pay.jsx';
 import Database from './pages/Database.jsx';
 import Employees from './pages/Employees.jsx';
@@ -25,6 +26,7 @@ const PAGES = [
   { id: 'drivers', label: 'คนขับ', color: '#3A8FD8', icon: '🚚', C: Drivers },
   { id: 'leave', label: 'วันทำงาน / ลา', color: '#7C5CE0', icon: '📅', C: Leave },
   { id: 'concrete', label: 'คอนกรีต', color: '#3A8FD8', icon: '🧱', C: Concrete, parent: 'leave', perm: 'leave' },
+  { id: 'closure', label: 'ปิดแพล้น', color: '#454C7C', icon: '🏭', C: PlantClosure, parent: 'leave', perm: 'leave' },
   { id: 'pay', label: 'ค่าเที่ยว & ค่าจ้าง', color: '#4F5FD8', icon: '💵', C: Pay },
   { id: 'mix', label: 'สูตรผสม', color: '#3A8FD8', icon: '🧪', C: Mix, master: true },
   { id: 'emp', label: 'พนักงาน', color: '#3A46B5', icon: '👥', C: Employees },

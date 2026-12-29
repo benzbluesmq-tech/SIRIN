@@ -31,14 +31,17 @@ export default async function handler(req, res) {
     const from = `${month}-01`;
     const to = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
     const sb = db();
-    const [emps, pay, trips, leaves, sales, transfers] = await Promise.all([
+    const [emps, pay, trips, leaveRows, closures, sales, transfers] = await Promise.all([
       all(() => sb.from('employees').select('*').order('seq')),
       all(() => sb.from('employee_pay').select('*')),
       all(() => sb.from('trips').select('*').gte('date', from).lte('date', to)),
       all(() => sb.from('leaves').select('*').gte('date', from).lte('date', to)),
+      all(() => sb.from('plant_closures').select('*').gte('date', from).lte('date', to)),
       all(() => sb.from('sales').select('*').gte('date', from).lte('date', to)),
       all(() => sb.from('load_transfers').select('*').gte('date', from).lte('date', to)).catch(() => [])
     ]);
+    // ปิดแพล้นหักค่าจ้างเหมือนวันลา (พนักงานรายวัน) จึงรวมเข้าวันลาก่อนคิดค่าจ้าง
+    const leaves = [...leaveRows, ...closures.map((c) => ({ id: `pc-${c.id}`, employee_id: c.employee_id, date: c.date, kind: 'full', days: 1, note: 'ปิดแพล้น', closure: true }))];
     const payBy = Object.fromEntries(pay.map((p) => [p.employee_id, p]));
     const employees = emps.map((e) => ({ ...e, ...(payBy[e.id] || {}), id: e.id }));
 

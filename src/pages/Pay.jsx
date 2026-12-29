@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchLeaves, fetchSales, fetchTransfers, addTransfer, removeTransfer, matchEmployee, dateLabel, monthLabel, baht, DEMO, authFetch } from '../lib/supabase.js';
+import { fetchLeavesWithClosures, fetchSales, fetchTransfers, addTransfer, removeTransfer, matchEmployee, dateLabel, monthLabel, baht, DEMO, authFetch } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
 import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
@@ -28,7 +28,7 @@ function DriverPay({ me, employees, months, month, setMonth, version, deptSelect
     if (!driver && drivers[0]) setDriver(drivers[0].nickname);
   }, [drivers, driver]);
   useEffect(() => {
-    if (month) fetchLeaves(month).then(setLeaves);
+    if (month) fetchLeavesWithClosures(month).then(setLeaves);
   }, [month, version]);
 
   const base = drivers.find((d) => d.nickname === driver);
@@ -106,7 +106,7 @@ const short = (e) => `${e.nickname} · ${e.full_name.replace(/^(นาย|นา
 
 function useLeaves(month, version) {
   const [leaves, setLeaves] = useState([]);
-  useEffect(() => { if (month) fetchLeaves(month).then(setLeaves); }, [month, version]);
+  useEffect(() => { if (month) fetchLeavesWithClosures(month).then(setLeaves); }, [month, version]);
   return leaves;
 }
 
