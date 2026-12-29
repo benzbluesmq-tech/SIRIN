@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { demoDb, demoSync, demoStatus } from './demo.js';
+import { mergeOffDays } from './pay.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -98,10 +99,9 @@ export async function fetchClosuresRange(from, to) {
   if (error) throw error;
   return data;
 }
-const closureAsLeave = (c) => ({ id: `pc-${c.id}`, employee_id: c.employee_id, date: c.date, kind: 'full', days: 1, note: 'ปิดแพล้น', closure: true });
 export async function fetchLeavesRangeWithClosures(from, to) {
   const [lv, cl] = await Promise.all([fetchLeavesRange(from, to), fetchClosuresRange(from, to)]);
-  return [...lv, ...cl.map(closureAsLeave)];
+  return mergeOffDays(lv, cl);
 }
 export async function fetchLeavesWithClosures(month) {
   const [from, to] = monthRange(month);

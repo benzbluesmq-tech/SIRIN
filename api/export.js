@@ -2,7 +2,7 @@
 import { db } from './_lib/sync.js';
 import { fillTemplate } from './_lib/export.js';
 import { buildPayroll } from '../src/lib/payroll.js';
-import { todayBkk } from '../src/lib/pay.js';
+import { todayBkk, mergeOffDays } from '../src/lib/pay.js';
 import { requireUser, logEvent } from './_lib/auth.js';
 
 // ไฟล์แบบฟอร์ม (Sir in_Data.xlsx) — ต้องแชร์แบบ "ทุกคนที่มีลิงก์ดูได้"
@@ -42,7 +42,7 @@ export default async function handler(req, res) {
       all(() => sb.from('load_transfers').select('*').gte('date', from).lte('date', to)).catch(() => [])
     ]);
     // ปิดแพล้นหักค่าจ้างเหมือนวันลา (พนักงานรายวัน) จึงรวมเข้าวันลาก่อนคิดค่าจ้าง
-    const leaves = [...leaveRows, ...closures.map((c) => ({ id: `pc-${c.id}`, employee_id: c.employee_id, date: c.date, kind: 'full', days: 1, note: 'ปิดแพล้น', closure: true }))];
+    const leaves = mergeOffDays(leaveRows, closures);
     const payBy = Object.fromEntries(pay.map((p) => [p.employee_id, p]));
     const employees = emps.map((e) => ({ ...e, ...(payBy[e.id] || {}), id: e.id }));
 

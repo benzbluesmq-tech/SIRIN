@@ -56,7 +56,7 @@ export default function Drivers({ employees, month, version }) {
       const leaveRows = mine.filter((l) => !l.closure);
       const closureRows = mine.filter((l) => l.closure).sort((a, b) => a.date.localeCompare(b.date));
       const leaveDays = leaveRows.reduce((s, l) => s + (l.kind === 'half' ? 0.5 : 1), 0);
-      const closureDays = closureRows.length;
+      const closureDays = closureRows.reduce((s, l) => s + Number(l.days), 0); // วันที่ลงลาไว้แล้วไม่นับซ้ำ
       const tripCount = trips.filter((t) => matchEmployee(t.driver_name, employees)?.id === d.id).length;
       return { d, cal, leaveDays, closureDays, closureDates: closureRows.map((l) => dateLabel(l.date)), work: Math.max(0, cal - leaveDays - closureDays), tripCount };
     });

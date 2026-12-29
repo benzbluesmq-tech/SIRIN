@@ -69,3 +69,32 @@ console.log('salaried OK');
   assert.equal(ob.cells[29], 40); assert.equal(pr.entries.find((e) => e.emp.id === 1).cells[29], 'ลา');
   console.log('load transfer OK');
 }
+
+// ลงทั้งวันลาและปิดแพล้นในวันเดียวกัน = หักรวมไม่เกิน 1 วัน
+{
+  const { mergeOffDays, calcPay: driverPay, calcLoadPay: loadPay, calcDailyPay: dailyPay } = await import('../src/lib/pay.js');
+  const { salesWage } = await import('../src/lib/commission.js');
+  const { buildPayroll } = await import('../src/lib/payroll.js');
+  const lv = (id, date, half) => ({ id: `${id}-${date}`, employee_id: id, date, kind: half ? 'half' : 'full', days: half ? 0.5 : 1, note: 'ลากิจ' });
+  const pc = (id, date) => ({ id: 1, employee_id: id, date });
+  const total = (rows) => rows.reduce((s, l) => s + Number(l.days), 0);
+
+  assert.equal(total(mergeOffDays([lv(1, '2026-11-22')], [pc(1, '2026-11-22')])), 1);        // ลาเต็มวัน + ปิด
+  assert.equal(total(mergeOffDays([lv(1, '2026-11-22', true)], [pc(1, '2026-11-22')])), 1);  // ลาครึ่งวัน + ปิด
+  assert.equal(total(mergeOffDays([], [pc(1, '2026-11-22')])), 1);                           // ปิดอย่างเดียว
+  assert.equal(total(mergeOffDays([lv(1, '2026-11-22', true)], [])), 0.5);                   // ลาครึ่งวันอย่างเดียว
+  assert.equal(total(mergeOffDays([lv(1, '2026-11-22')], [pc(1, '2026-11-23')])), 2);        // คนละวัน
+  assert.equal(total(mergeOffDays([lv(2, '2026-11-22')], [pc(1, '2026-11-22')])), 2);        // คนละคน
+  assert.equal(mergeOffDays([lv(1, '2026-11-22')], [pc(1, '2026-11-22')]).filter((l) => l.closure).length, 1); // ยังเห็นว่าปิดแพล้น
+
+  const off = mergeOffDays([lv(1, '2026-11-22')], [pc(1, '2026-11-22')]);
+  const base = { month: '2026-11', periodId: 3, leaves: off, asOf: '2026-11-30' };
+  const emp = { id: 1, nickname: 'ก', active: true, trip_rate: 0, daily_wage: 400, social_security: 600 };
+  assert.equal(driverPay({ ...base, emp, trips: [] }).wage, 29 * 400);
+  assert.equal(loadPay({ ...base, emp, sales: [] }).wage, 29 * 400);
+  assert.equal(dailyPay({ ...base, emp }).wage, 9 * 400);
+  assert.equal(salesWage({ ...base, emp }).base, 29 * 400);
+  const x = buildPayroll({ ...base, employees: [{ ...emp, department: 'พนักงานโกย' }], trips: [], sales: [] }).entries[0];
+  assert.equal(x.wage, 9 * 400); assert.equal(x.cells[22], 'ปิด');
+  console.log('leave + closure OK');
+}

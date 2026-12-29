@@ -24,6 +24,20 @@ export function workDaysToDate(month, leaveDays, asOf = todayBkk()) {
   return Math.max(0, elapsed - leaveDays);
 }
 
+// รวมวันลา + ปิดแพล้น เป็นวันหยุดชุดเดียวสำหรับคิดค่าแรง
+// คนเดียวกัน วันเดียวกัน หักรวมไม่เกิน 1 วัน: ลาเต็มวัน + ปิด = 1, ลาครึ่งวัน + ปิด = 0.5 + 0.5
+export function mergeOffDays(leaves, closures) {
+  const taken = {};
+  for (const l of leaves) {
+    const k = `${l.employee_id}|${l.date}`;
+    taken[k] = (taken[k] || 0) + Number(l.days);
+  }
+  return [...leaves, ...closures.map((c) => ({
+    id: `pc-${c.id}`, employee_id: c.employee_id, date: c.date, kind: 'full', note: 'ปิดแพล้น', closure: true,
+    days: Math.max(0, 1 - (taken[`${c.employee_id}|${c.date}`] || 0))
+  }))];
+}
+
 // ค่าเที่ยวต่อ 1 เที่ยว ตามเรทของพนักงาน
 export function tripFee(queue, emp) {
   const rate = Number(emp?.trip_rate ?? 90);
