@@ -98,3 +98,13 @@ console.log('salaried OK');
   assert.equal(x.wage, 9 * 400); assert.equal(x.cells[22], 'ปิด');
   console.log('leave + closure OK');
 }
+
+// ค่าเที่ยวในหน้าคนขับ
+{
+  const { driverFee } = await import('../src/lib/pay.js');
+  const d = { ...mix, department: 'พนักงานขับรถ' };
+  assert.equal(driverFee(2, d), 40); assert.equal(driverFee(3, d), 90);
+  assert.equal(driverFee(3, null), null); assert.equal(driverFee(3, { trip_rate: 10, department: 'พนักงานโหลด' }), null);
+  assert.equal([1, 2, 3].reduce((s, p) => s + calcPay({ month: '2026-11', periodId: p, emp: d, trips, leaves }).fee, 0), trips.reduce((s, t) => s + driverFee(t.queue, d), 0));
+  console.log('driver fee OK');
+}

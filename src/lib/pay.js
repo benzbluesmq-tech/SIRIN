@@ -47,6 +47,9 @@ export function tripFee(queue, emp) {
   return rate;
 }
 
+// ค่าเที่ยวของคนขับ (ก่อนหัก 3%) · ชื่อไม่ตรงกับพนักงานขับรถ = null (ยังไม่ถูกคิดเงิน)
+export const driverFee = (queue, emp) => (emp?.department === 'พนักงานขับรถ' ? tripFee(queue, emp) : null);
+
 export const dayOf = (date) => Number(date.slice(8, 10));
 export const inPeriod = (date, p) => {
   if (!p) return true;
