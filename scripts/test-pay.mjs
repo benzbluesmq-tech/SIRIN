@@ -108,3 +108,23 @@ console.log('salaried OK');
   assert.equal([1, 2, 3].reduce((s, p) => s + calcPay({ month: '2026-11', periodId: p, emp: d, trips, leaves }).fee, 0), trips.reduce((s, t) => s + driverFee(t.queue, d), 0));
   console.log('driver fee OK');
 }
+
+// งวด (วิธีคิด) แยกจากช่วงวันที่ (วันที่นับ)
+{
+  const { buildPayroll } = await import('../src/lib/payroll.js');
+  const { slipData } = await import('../src/lib/slip.js');
+  const T = [1, 9, 11, 12, 22, 26].map((d) => ({ date: `2026-11-${String(d).padStart(2, '0')}`, queue: 3, driver_name: 'ก' }));
+  const emp = { id: 1, nickname: 'ก', active: true, department: 'พนักงานขับรถ', trip_rate: 90, daily_wage: 400, social_security: 600 };
+  const lv = [{ employee_id: 1, date: '2026-11-05', kind: 'full', days: 1 }];
+  const base = { month: '2026-11', emp, trips: T, leaves: lv, asOf: '2026-11-30' };
+  const one = calcPay({ ...base, periodId: 1, range: { from: 1, to: 12 } });
+  assert.equal(one.tripCount, 4); assert.equal(one.wage, 0); assert.equal(one.social, 0); assert.equal(one.net, 360 - 10.8);
+  const three = calcPay({ ...base, periodId: 3, range: { from: 13, to: 25 } });
+  assert.equal(three.tripCount, 1); assert.equal(three.calDays, 30); assert.equal(three.wage, 29 * 400); assert.equal(three.net, 90 - 2.7 + 11600 - 600);
+  assert.deepEqual(calcPay({ ...base, periodId: 3, range: { from: 21, to: 30 } }), calcPay({ ...base, periodId: 3 })); // วันที่ปกติ = เหมือนเดิม
+  const x = buildPayroll({ ...base, periodId: 1, range: { from: 1, to: 12 }, employees: [emp], sales: [] });
+  assert.equal(x.days.length, 12); assert.equal(x.entries[0].net, one.net);
+  assert.equal(slipData({ emp, r: one, month: '2026-11', periodId: 1, range: { from: 1, to: 12 } }).note, 'งวด 1 · 1–12 พ.ย. 2569');
+  assert.equal(calcDailyPay({ month: '2026-11', periodId: 1, emp, leaves: lv, range: { from: 1, to: 12 } }).workDays, 11);
+  console.log('period + dates OK');
+}

@@ -64,7 +64,7 @@ function Sheet({ s }) {
 }
 
 // เปิดให้เฉพาะมาสเตอร์ก่อน
-export default function Payslip({ me, people, who, onWho, emp, r, month, periodId }) {
+export default function Payslip({ me, people, who, onWho, emp, r, month, periodId, range }) {
   const [open, setOpen] = useState(false);
   const zoom = Math.min(1, (window.innerWidth - 24) / 794);
   if (me?.role !== 'master') return null;
@@ -80,7 +80,7 @@ export default function Payslip({ me, people, who, onWho, emp, r, month, periodI
             <button type="button" className="btn" onClick={() => window.print()}>พิมพ์ / บันทึก PDF</button>
             <button type="button" className="btn ghost" onClick={() => setOpen(false)}>ปิด</button>
           </div>
-          <div className="ps-zoom" style={{ zoom }}><Sheet s={slipData({ emp, r, month, periodId })} /></div>
+          <div className="ps-zoom" style={{ zoom }}><Sheet s={slipData({ emp, r, month, periodId, range })} /></div>
         </div>,
         document.body
       )}

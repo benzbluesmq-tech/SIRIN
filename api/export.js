@@ -28,6 +28,14 @@ export default async function handler(req, res) {
     if (!/^\d{4}-\d{2}$/.test(month) || ![1, 2, 3].includes(periodId)) {
       return res.status(400).json({ error: 'ระบุ month=YYYY-MM และ period=1|2|3' });
     }
+    // ช่วงวันที่ที่เลือกเอง (ต้องอยู่ในเดือนเดียวกัน) · ไม่ส่งมา = วันที่ปกติของงวด
+    let range;
+    if (req.query.from || req.query.to) {
+      const [a, b] = [String(req.query.from || ''), String(req.query.to || '')];
+      const day = (d) => (d.slice(0, 7) === month && /^\d{4}-\d{2}-\d{2}$/.test(d) ? Number(d.slice(8)) : NaN);
+      range = { from: day(a), to: day(b) };
+      if (!(range.from >= 1 && range.to >= range.from && range.to <= 31)) return res.status(400).json({ error: 'ช่วงวันที่ต้องอยู่ในเดือนที่เลือก' });
+    }
     const [y, m] = month.split('-').map(Number);
     const from = `${month}-01`;
     const to = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
@@ -52,11 +60,11 @@ export default async function handler(req, res) {
     }
     // วันทำงานนับถึงวันที่ดึงข้อมูล (ค่าเริ่มต้น = วันนี้)
     const asOf = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.asOf || '')) ? String(req.query.asOf) : todayBkk();
-    const payroll = buildPayroll({ month, periodId, employees, trips, leaves, sales, transfers, asOf });
+    const payroll = buildPayroll({ month, periodId, employees, trips, leaves, sales, transfers, range, asOf });
     const out = await fillTemplate(Buffer.from(await t.arrayBuffer()), { month, periodId, ...payroll });
 
     const name = `ค่าจ้าง_${month}_งวด${periodId}.xlsx`;
-    await logEvent(me.profile, 'export', `ค่าจ้าง ${month} · งวด ${periodId}`);
+    await logEvent(me.profile, 'export', `ค่าจ้าง ${month} · งวด ${periodId}${range ? ` · วันที่ ${range.from}–${range.to}` : ''}`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="payroll_${month}_p${periodId}.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}`);
     res.status(200).send(out);

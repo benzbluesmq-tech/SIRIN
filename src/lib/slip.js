@@ -1,5 +1,5 @@
 // ข้อมูลสลิปเงินเดือน จากผลคำนวณค่าจ้าง (pay.js)
-import { PERIODS, daysInMonth } from './pay.js';
+import { periodOf } from './pay.js';
 
 const NUM = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
 const UNIT = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
@@ -28,7 +28,7 @@ export function bahtText(value) {
 }
 
 // r = ผลจาก calcPay (คนขับ) / calcLoadPay (โหลด) / calcDailyPay (โกย)
-export function slipData({ emp, r, month, periodId }) {
+export function slipData({ emp, r, month, periodId, range }) {
   const driver = emp.department === 'พนักงานขับรถ';
   const loader = emp.department === 'พนักงานโหลด';
   const hasWage = r.wage > 0;
@@ -52,13 +52,13 @@ export function slipData({ emp, r, month, periodId }) {
     ['รายการหักอื่น ๆ', null]
   ];
   const sum = (rows) => Math.round(rows.reduce((a, [, v]) => a + (v || 0), 0) * 100) / 100;
-  const p = PERIODS.find((x) => x.id === periodId);
+  const p = periodOf(periodId, range, month);
   const [y, m] = month.split('-').map(Number);
   return {
     name: emp.full_name || emp.nickname || '',
     position: emp.department || '',
     branch: emp.plant ? `แพล้น ${emp.plant}` : '',
-    note: `งวด ${p.id} · ${p.from}–${Math.min(p.to, daysInMonth(month))} ${SHORT[m - 1]} ${y + 543}`,
+    note: `งวด ${p.id} · ${p.from}–${p.to} ${SHORT[m - 1]} ${y + 543}`,
     earn, deduct,
     totalEarn: sum(earn), totalDeduct: sum(deduct),
     net: r.net

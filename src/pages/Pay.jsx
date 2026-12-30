@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchLeavesWithClosures, fetchSales, fetchTransfers, addTransfer, removeTransfer, matchEmployee, dateLabel, monthLabel, baht, DEMO, authFetch } from '../lib/supabase.js';
 import { logActivity } from '../lib/activity.js';
-import { PERIODS, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
+import { PERIODS, periodOf, calcPay, calcLoadPay, calcDailyPay } from '../lib/pay.js';
 import { Banner, Select, MonthSelect, Table } from '../ui.jsx';
 import { departmentsOf } from '../lib/staff.js';
 import { useTrips, driverList } from './Drivers.jsx';
@@ -17,12 +17,62 @@ function MoneyCard({ label, value, hint, bg, fg, solid }) {
   );
 }
 
-function DriverPay({ me, employees, months, month, setMonth, version, deptSelect }) {
+// งวด (วิธีคิดเงิน) กับ วันที่ (ช่วงวันที่นับ) เลือกแยกกัน · เปลี่ยนงวด = วันที่กลับเป็นช่วงปกติของงวดนั้น
+const pad = (d) => String(d).padStart(2, '0');
+function usePeriod(month) {
+  const [period, setPeriod] = useState('1');
+  const [span, setSpan] = useState('1'); // ช่วงวันที่ 1–10 / 11–20 / 21–สิ้นเดือน (id เดียวกับ PERIODS)
+  const { from, to } = periodOf(Number(span), null, month);
+  return {
+    period, setPeriod: (v) => { setPeriod(v); setSpan(v); }, span, setSpan,
+    range: { from, to }, custom: span !== period, reset: () => setSpan(period),
+    spans: PERIODS.map((x) => { const d = periodOf(x.id, null, month); return [String(x.id), `วันที่ ${d.from}–${d.to}`]; }),
+    dates: { from: `${month}-${pad(from)}`, to: `${month}-${pad(to)}` },
+    text: month ? `งวด ${period} · วันที่ ${from}–${to} ${monthLabel(month)}` : ''
+  };
+}
+
+function PeriodPick({ p, item }) {
+  const first = item === 'ค่าแรง' ? 'ค่าแรง หัก 3%' : `${item} หัก 3%`;
+  const last = item === 'ค่าแรง' ? 'ค่าแรง หัก 3% หักประกันสังคม' : `${item} หัก 3% + ค่าแรง หักวันลา หักประกันสังคม`;
+  return (
+    <>
+      <Select label="งวด" value={p.period} onChange={p.setPeriod} options={['1', '2', '3'].map((id) => [id, `งวด ${id} · ${id === '3' ? last : first}`])} />
+      <Select label="วันที่" value={p.span} onChange={p.setSpan} options={p.spans} />
+    </>
+  );
+}
+
+function PeriodNote({ p }) {
+  if (!p.custom) return null;
+  return (
+    <div className="msg" style={{ background: '#FEF3C7', color: '#92400E' }}>
+      ⚠️ งวด {p.period} แต่เลือกวันที่ {p.range.from}–{p.range.to} ซึ่งเป็นวันของงวด {p.span} ตามปกติ · ตรวจว่าไม่จ่ายซ้ำ{' '}
+      <button type="button" className="link" onClick={p.reset}>ใช้วันที่ปกติ</button>
+    </div>
+  );
+}
+
+// งวด 3: ค่าแรงเต็ม แล้วแยกบรรทัดหักวันลา (เงินเดือน = ไม่หัก)
+function WageCards({ r, emp }) {
+  if (!r.isLast) return null;
+  const daily = Number(emp.daily_wage ?? 0);
+  const full = r.salaried ? r.wage : r.calDays * daily;
+  return (
+    <>
+      <MoneyCard label={r.salaried ? 'เงินเดือน' : 'ค่าแรง'} value={baht(full)} hint={r.salaried ? `ลา ${r.leaveDays} วัน ไม่หัก` : `${r.calDays} วัน × ${daily} ฿`} bg="#D1FAE5" fg="#047857" />
+      {!r.salaried && <MoneyCard label="หักวันลา" value={'−' + baht(full - r.wage)} hint={`ลา/ปิดแพล้น ${r.leaveDays} วัน · เหลือ ${r.workDays} วัน`} bg="#FEF3C7" fg="#92400E" />}
+      <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#E6E9FB" fg="#3A46B5" />
+    </>
+  );
+}
+
+function DriverPay({ me, employees, months, month, setMonth, version, deptSelect, per }) {
+  const { period, range } = per;
   const { trips } = useTrips(month, version);
   const [leaves, setLeaves] = useState([]);
   const drivers = driverList(employees);
   const [driver, setDriver] = useState('');
-  const [period, setPeriod] = useState('1');
 
   useEffect(() => {
     if (!driver && drivers[0]) setDriver(drivers[0].nickname);
@@ -42,8 +92,8 @@ function DriverPay({ me, employees, months, month, setMonth, version, deptSelect
   const r = useMemo(() => {
     if (!emp || !month) return null;
     const mine = trips.filter((t) => matchEmployee(t.driver_name, employees)?.id === emp.id);
-    return calcPay({ month, periodId: Number(period), emp, trips: mine, leaves: leaves.filter((l) => l.employee_id === emp.id) });
-  }, [emp, month, trips, employees, leaves, period]);
+    return calcPay({ month, periodId: Number(period), emp, trips: mine, leaves: leaves.filter((l) => l.employee_id === emp.id), range });
+  }, [emp, month, trips, employees, leaves, period, range.from, range.to]);
 
   const rateHint = emp?.mix_rate != null
     ? `≤${emp.mix_max_queue} คิว ${emp.mix_rate} ฿ · มากกว่า ${emp.trip_rate} ฿`
@@ -58,18 +108,18 @@ function DriverPay({ me, employees, months, month, setMonth, version, deptSelect
         <MonthSelect months={months} value={month} onChange={setMonth} />
         <Select label="คนขับ" value={driver} onChange={setDriver}
           options={drivers.map((d) => [d.nickname, `${d.nickname} · ${d.full_name.replace('นาย ', '')}`])} />
-        <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
+        <PeriodPick p={per} item="ค่าเที่ยว" />
         <Select label="แบบการคิดค่าเที่ยว" value={curMode} onChange={setMode}
           options={[['normal', `ค่าเที่ยวปกติ · ${base?.trip_rate ?? 90} ฿/เที่ยว`],
             ['min', `ค่าเที่ยวขั้นต่ำ · ≤${base?.mix_max_queue ?? 2} คิว ${base?.mix_rate ?? 40} ฿ / มากกว่า ${base?.trip_rate ?? 90} ฿`]]} />
       </section>
+      <PeriodNote p={per} />
       {r && (
         <div className="cards">
           <MoneyCard label="ค่าเที่ยว" value={baht(r.fee)} hint={rateHint} bg="#EEF0FB" fg="#262C5E" />
           <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าเที่ยว" bg="#FEE2E2" fg="#B91C1C" />
-          {r.isLast && <MoneyCard label="ค่าจ้าง" value={baht(r.wage)} hint={`${r.workDays} วัน × ${emp.daily_wage} (ลา ${r.leaveDays} วัน)`} bg="#D1FAE5" fg="#047857" />}
-          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#E6E9FB" fg="#3A46B5" />}
-          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#4F5FD8" solid />
+          <WageCards r={r} emp={emp} />
+          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={per.text} bg="#4F5FD8" solid />
         </div>
       )}
       {r && curMode === 'min' && (
@@ -82,7 +132,7 @@ function DriverPay({ me, employees, months, month, setMonth, version, deptSelect
           ⚠️ มี {r.halfRuns} วันที่ {emp.nickname} วิ่งงานแต่ลงลาครึ่งวันไว้ในระบบลา (แถวสีเหลือง) · ตรวจสอบก่อนจ่าย
         </div>
       )}
-      {r && <Payslip me={me} people={drivers} who={driver} onWho={setDriver} emp={emp} r={r} month={month} periodId={Number(period)} />}
+      {r && <Payslip me={me} people={drivers} who={driver} onWho={setDriver} emp={emp} r={r} month={month} periodId={Number(period)} range={range} />}
       <Table head={curMode === 'min' ? ['วันที่', 'จำนวนเที่ยว', 'เที่ยวขั้นต่ำ', 'คิว', 'จำนวนเงิน', 'หมายเหตุ'] : ['วันที่', 'จำนวนเที่ยว', 'คิว', 'จำนวนเงิน', 'หมายเหตุ']} empty="ไม่มีเที่ยววิ่งในงวดนี้"
         foot={curMode === 'min'
           ? [`รวม ${r?.rows.length ?? 0} วัน`, r?.tripCount ?? 0, `${r?.minTrips ?? 0} เที่ยว`, (r?.queue ?? 0).toLocaleString('th-TH'), `${baht(r?.fee)} ฿`, '']
@@ -110,10 +160,10 @@ function useLeaves(month, version) {
   return leaves;
 }
 
-function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect }) {
+function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect, per }) {
+  const { period, range } = per;
   const staff = employees.filter((e) => e.department === 'พนักงานโหลด');
   const [who, setWho] = useState('');
-  const [period, setPeriod] = useState('1');
   const [sales, setSales] = useState([]);
   const [transfers, setTransfers] = useState([]);
   const [tick, setTick] = useState(0);
@@ -123,9 +173,9 @@ function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect
   useEffect(() => { if (!who && staff[0]) setWho(staff[0].nickname); }, [staff, who]);
   useEffect(() => { if (month) fetchSales(month).then(setSales); }, [month, version]);
   useEffect(() => { if (month) fetchTransfers(month).then(setTransfers); }, [month, version, tick]);
-  useEffect(() => { setPick(null); setMsg(null); }, [who, period, month]);
+  useEffect(() => { setPick(null); setMsg(null); }, [who, period, month, range.from, range.to]);
   const emp = staff.find((e) => e.nickname === who);
-  const r = emp && month ? calcLoadPay({ month, periodId: Number(period), emp, sales, transfers, employees, leaves: leaves.filter((l) => l.employee_id === emp.id) }) : null;
+  const r = emp && month ? calcLoadPay({ month, periodId: Number(period), emp, sales, transfers, employees, leaves: leaves.filter((l) => l.employee_id === emp.id), range }) : null;
   // คนรับโยก: พนักงานโหลด / โกย ที่ทำงานอยู่ ยกเว้นตัวเอง
   const takers = employees.filter((e) => e.active !== false && e.id !== emp?.id && ['พนักงานโหลด', 'พนักงานโกย'].includes(e.department));
 
@@ -163,15 +213,15 @@ function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect
         <MonthSelect months={months} value={month} onChange={setMonth} />
         <Select label="พนักงานโหลด" value={who} onChange={setWho}
           options={staff.length ? staff.map((e) => [e.nickname, short(e)]) : [['', 'ยังไม่มีพนักงานโหลด']]} />
-        <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
+        <PeriodPick p={per} item="ค่าโหลด" />
       </section>
+      <PeriodNote p={per} />
       {r && (
         <div className="cards">
           <MoneyCard label="ค่าโหลด" value={baht(r.fee)} hint={`${r.trucks} คัน × ${r.rate} ฿`} bg="#EEF0FB" fg="#262C5E" />
           <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าโหลด" bg="#FEE2E2" fg="#B91C1C" />
-          {r.isLast && <MoneyCard label={r.salaried ? 'เงินเดือน' : 'ค่าจ้าง'} value={baht(r.wage)} hint={r.salaried ? `เงินเดือน · ลา ${r.leaveDays} วัน ไม่หัก` : `${r.workDays} วัน × ${emp.daily_wage ?? 0} (ลา ${r.leaveDays} วัน)`} bg="#D1FAE5" fg="#047857" />}
-          {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#E6E9FB" fg="#3A46B5" />}
-          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#4F5FD8" solid />
+          <WageCards r={r} emp={emp} />
+          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={per.text} bg="#4F5FD8" solid />
         </div>
       )}
       {r?.conflicts > 0 && (
@@ -179,7 +229,7 @@ function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect
           ⚠️ มี {r.conflicts} วันที่ {emp.nickname} ลาแต่ยังได้ค่าโหลด (แถวสีเหลือง) · กด "โยก" แล้วเลือกคนที่มาโหลดแทน
         </div>
       )}
-      {r && <Payslip me={me} people={staff} who={who} onWho={setWho} emp={emp} r={r} month={month} periodId={Number(period)} />}
+      {r && <Payslip me={me} people={staff} who={who} onWho={setWho} emp={emp} r={r} month={month} periodId={Number(period)} range={range} />}
       {msg && <div className={'msg ' + (msg.err ? 'err' : 'ok')}>{msg.text}</div>}
       <Table head={['วันที่', 'งาน', 'คิว', 'จำนวนคัน', 'จำนวนเงิน', 'โยกค่าโหลด']} empty="ไม่มีงานโหลดในงวดนี้ (ต้องมีไฟล์ตารางงานของเดือนนี้)"
         foot={[`รวม ${new Set(paid.map((d) => d.date)).size} วัน`, paid.reduce((a, d) => a + d.jobs, 0), paid.reduce((a, d) => a + d.queue, 0).toLocaleString('th-TH'), `${r?.trucks ?? 0} คัน`, `${baht(r?.fee)} ฿`, r?.outCount || r?.inCount ? `โยกออก ${r.outCount} · รับ ${r.inCount}` : '']}>
@@ -225,14 +275,14 @@ function LoaderPay({ me, employees, months, month, setMonth, version, deptSelect
   );
 }
 
-function ShovelPay({ me, employees, months, month, setMonth, version, deptSelect }) {
+function ShovelPay({ me, employees, months, month, setMonth, version, deptSelect, per }) {
+  const { period, range } = per;
   const staff = employees.filter((e) => e.department === 'พนักงานโกย');
   const [who, setWho] = useState('');
-  const [period, setPeriod] = useState('1');
   const leaves = useLeaves(month, version);
   useEffect(() => { if (!who && staff[0]) setWho(staff[0].nickname); }, [staff, who]);
   const emp = staff.find((e) => e.nickname === who);
-  const r = emp && month ? calcDailyPay({ month, periodId: Number(period), emp, leaves: leaves.filter((l) => l.employee_id === emp.id) }) : null;
+  const r = emp && month ? calcDailyPay({ month, periodId: Number(period), emp, leaves: leaves.filter((l) => l.employee_id === emp.id), range }) : null;
 
   return (
     <>
@@ -243,18 +293,19 @@ function ShovelPay({ me, employees, months, month, setMonth, version, deptSelect
         <MonthSelect months={months} value={month} onChange={setMonth} />
         <Select label="พนักงานโกย" value={who} onChange={setWho}
           options={staff.length ? staff.map((e) => [e.nickname, short(e)]) : [['', 'ยังไม่มีพนักงานโกย']]} />
-        <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
+        <PeriodPick p={per} item="ค่าแรง" />
       </section>
+      <PeriodNote p={per} />
       {r && (
         <div className="cards">
           <MoneyCard label={r.salaried ? 'เงินเดือน' : 'ค่าแรง'} value={baht(r.wage)}
             hint={r.salaried ? (r.isLast ? `จ่ายเต็มในงวด 3 · ลา ${r.leaveDays} วัน ไม่หัก` : 'พนักงานเงินเดือน จ่ายในงวด 3') : `${r.workDays} วัน × ${emp.daily_wage ?? 0} (ลา ${r.leaveDays} วัน จาก ${r.days} วัน)`} bg="#D1FAE5" fg="#047857" />
           <MoneyCard label="หัก 3%" value={'−' + baht(r.tax)} hint="จากค่าแรง" bg="#FEE2E2" fg="#B91C1C" />
           {r.isLast && <MoneyCard label="ประกันสังคม" value={'−' + baht(r.social)} hint="ต่อเดือน" bg="#E6E9FB" fg="#3A46B5" />}
-          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={PERIODS[Number(period) - 1].label} bg="#4F5FD8" solid />
+          <MoneyCard label="ยอดสุทธิ" value={baht(r.net)} hint={per.text} bg="#4F5FD8" solid />
         </div>
       )}
-      {r && <Payslip me={me} people={staff} who={who} onWho={setWho} emp={emp} r={r} month={month} periodId={Number(period)} />}
+      {r && <Payslip me={me} people={staff} who={who} onWho={setWho} emp={emp} r={r} month={month} periodId={Number(period)} range={range} />}
       <Table head={['วันที่ลา', 'ประเภท', 'หมายเหตุ', 'จำนวนวัน']} empty={r?.salaried ? 'ไม่มีการลาในงวดนี้' : 'ไม่มีการลาในงวดนี้ · คิดค่าแรงเต็มทุกวัน'}
         foot={[`รวม ${r?.leaves.length ?? 0} รายการ`, '', '', `${r?.leaveDays ?? 0} วัน`]}>
         {(r?.leaves || []).map((l) => (
@@ -270,15 +321,15 @@ function ShovelPay({ me, employees, months, month, setMonth, version, deptSelect
   );
 }
 
-function ExportBar({ month }) {
-  const [period, setPeriod] = useState('1');
+function ExportBar({ month, per }) {
+  const { period, dates } = per;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const run = async () => {
     setBusy(true); setMsg(null);
     try {
       if (DEMO) throw new Error('โหมดพรีวิว: ส่งออกไฟล์ได้หลังขึ้นเว็บจริง');
-      const res = await authFetch(`/api/export?month=${month}&period=${period}`);
+      const res = await authFetch(`/api/export?month=${month}&period=${period}&from=${dates.from}&to=${dates.to}`);
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'ส่งออกไม่สำเร็จ');
       const blob = await res.blob();
       const a = document.createElement('a');
@@ -299,7 +350,7 @@ function ExportBar({ month }) {
         <div className="field" style={{ justifyContent: 'center' }}>
           <b style={{ fontSize: 16, color: '#262C5E' }}>ค่าจ้าง (.xlsx)</b>
         </div>
-        <Select label="งวด" value={period} onChange={setPeriod} options={PERIODS.map((p) => [String(p.id), p.label])} />
+        <div className="field" style={{ justifyContent: 'center' }}>{per.text}</div>
         <button type="button" className="btn" style={{ background: '#262C5E' }} disabled={busy || !month} onClick={run} aria-label="ดาวน์โหลดไฟล์ค่าจ้าง .xlsx" title="ดาวน์โหลด .xlsx">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg>{busy ? '…' : null}
         </button>
@@ -311,14 +362,15 @@ function ExportBar({ month }) {
 
 export default function Pay(props) {
   const [dept, setDept] = useState('พนักงานขับรถ');
+  const per = usePeriod(props.month); // ใช้ร่วมกันทุกแผนก สลิป และไฟล์ Excel
   // แผนกจากหน้าพนักงาน (ยกเว้นพนักงานขาย ค่าจ้างอยู่หน้ายอดขาย)
   const payDepts = departmentsOf(props.employees).filter((d) => d !== 'พนักงานขาย');
   const deptSelect = <Select label="แผนก" value={dept} onChange={setDept} options={payDepts.map((d) => [d, d])} />;
   const C = dept === 'พนักงานโหลด' ? LoaderPay : dept === 'พนักงานโกย' ? ShovelPay : dept === 'พนักงานขับรถ' ? DriverPay : null;
   return (
     <>
-      {C ? <C {...props} deptSelect={deptSelect} /> : <>{deptSelect}<div className="msg">แผนกนี้ยังไม่มีหน้าคำนวณค่าจ้าง</div></>}
-      <ExportBar month={props.month} />
+      {C ? <C {...props} per={per} deptSelect={deptSelect} /> : <>{deptSelect}<div className="msg">แผนกนี้ยังไม่มีหน้าคำนวณค่าจ้าง</div></>}
+      <ExportBar month={props.month} per={per} />
     </>
   );
 }
